@@ -55,7 +55,7 @@ snapper_timeline_limit_yearly: "1"
 btrfs_convert_root: true
 
 # --- /tmp tmpfs (ephemeral by design) ---
-tmp_mount_size: "16G"
+tmp_mount_size: "4G"
 tmp_mount_nr_inodes: "1m"
 
 # --- AMD graphics / ROCm ---
@@ -169,6 +169,9 @@ ollama_cli_url: >-
   {{ 'https://ollama.com/download/ollama-linux-amd64.tar.zst'
      if ollama_cli_version == 'latest'
      else 'https://github.com/ollama/ollama/releases/download/v' ~ ollama_cli_version ~ '/ollama-linux-amd64.tar.zst' }}
+ollama_log_max_size: "64k"
+ollama_log_max_file: "1"
+ollama_tmpfs_size: "64M"
 # Tuned for 2x old AMD GPUs (~18-20 GB VRAM total) + 128 GB host RAM.
 # - 1 parallel request, 256K context, q8_0 KV cache, flash attention.
 # - SCHED_SPREAD splits model/cache across both GPUs.
