@@ -52,7 +52,7 @@ Agent 1
   Pool Info:               
     Pool 1                   
       Segment:                 GLOBAL; FLAGS: FINE GRAINED        
-      Size:                    65583172(0x3e8b844) KB             
+      Size:                    65634396(0x3e9805c) KB             
       Allocatable:             TRUE                               
       Alloc Granule:           4KB                                
       Alloc Recommended Granule:4KB                                

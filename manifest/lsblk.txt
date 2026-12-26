@@ -1,6 +1,6 @@
 NAME        TYPE FSTYPE     SIZE MOUNTPOINT        UUID
-loop0       loop squashfs  66.8M /snap/core24/2124 
-loop1       loop squashfs   1.5M /snap/hwctl/131   
+loop0       loop squashfs   1.5M /snap/hwctl/131   
+loop1       loop squashfs  66.8M /snap/core24/2124 
 loop2       loop squashfs  44.7M /snap/snapd/28254 
 sda         disk            1.8T                   
 ├─sda1      part vfat         1G /boot/efi         80C0-04FD
@@ -10,9 +10,9 @@ sdb         disk            1.8T
 └─sdb1      part            1.8T                   
 sdc         disk            1.8T                   
 └─sdc1      part            1.8T                   
-nvme0n1     disk          931.5G                   
-└─nvme0n1p1 part xfs      931.5G                   b97f5c87-fc44-4e71-aa58-fcf3c3f6d672
-nvme1n1     disk          931.5G                   
-└─nvme1n1p1 part xfs      931.5G                   9d0021f7-28c7-4558-88c3-898b7956c694
 nvme2n1     disk          931.5G                   
-└─nvme2n1p1 part xfs      931.5G                   cb28ba3c-4d84-4147-a71c-6bf194545871
+└─nvme2n1p1 part xfs      931.5G                   9d0021f7-28c7-4558-88c3-898b7956c694
+nvme1n1     disk          931.5G                   
+└─nvme1n1p1 part xfs      931.5G                   b97f5c87-fc44-4e71-aa58-fcf3c3f6d672
+nvme0n1     disk          931.5G                   
+└─nvme0n1p1 part xfs      931.5G                   cb28ba3c-4d84-4147-a71c-6bf194545871

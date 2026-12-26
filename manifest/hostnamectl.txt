@@ -2,7 +2,7 @@
        Icon name: computer-desktop
          Chassis: desktop 🖥️
       Machine ID: cbb1c559d36247cf8d42d3bba61986ae
-         Boot ID: e02568472a334a5690227eab3904a75e
+         Boot ID: 50b26e57aab04044ad2d9aefeb87583a
     Product UUID: 03c00218-044d-0502-e406-910700080009
 Operating System: Ubuntu 26.10
           Kernel: Linux 7.3.0-23-generic

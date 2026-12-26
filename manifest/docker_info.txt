@@ -38,7 +38,7 @@ Server:
   cdi: amd.com/gpu=1
   cdi: amd.com/gpu=all
  Swarm: inactive
- Runtimes: io.containerd.runc.v2 runc amd
+ Runtimes: amd io.containerd.runc.v2 runc
  Default Runtime: runc
  Init Binary: docker-init
  containerd version: 

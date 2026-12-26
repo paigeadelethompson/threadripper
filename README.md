@@ -32,7 +32,15 @@ graphics/ROCm, Docker with userns-remap, AMD container toolkit, Ollama, docs.
   `@usr_share_ollama` (model weights), and `.snapshots` (snapper).
 - `/etc/snapper/configs/root` snapshots `/` with `EXCLUDE` for home dirs
   (`home`, `root`), `/var/lib/docker`, caches, logs, `/tmp`, `/run`, `/opt`,
-  and Ollama model weights. Timeline and number cleanup timers are enabled.
+  and Ollama model weights.
+- **When snapshots run:** no hourly timeline snapshots (`snapper-timeline.timer`
+  is disabled and `TIMELINE_CREATE="no"`).
+  - On apt changes: `/etc/apt/apt.conf.d/80snapper` creates `pre`/`post` pairs
+    around package installs/upgrades/removals.
+  - On boot: `snapper-boot.timer` (`OnBootSec=1`) — one boot snapshot.
+  - Manual: `sudo snapper -c root create --description "..."`.
+  - Cleanup: `snapper-cleanup.timer` runs 10 minutes after boot and then once
+    per day (`OnUnitActiveSec=1d`), pruning to `NUMBER_LIMIT=30` snapshots.
 - Snapshot commands:
   ```sh
   sudo snapper -c root list
@@ -118,12 +126,45 @@ control is ever wanted, probe with `sudo sensors-detect --auto` (to check for
 an enableable Super I/O chip) or set a custom GPU curve via
 `/sys/class/hwmon/hwmon*/pwm1*` (not configured by these playbooks).
 
+## Optional desktop (not part of `site.yml`)
+
+`playbooks/08_desktop.yml` installs Wayland, `kde-full` (full KDE Plasma plus
+KDE userland applications), `plasma-workspace-wayland`, SDDM configured for
+`plasmawayland`, Firefox, Google Chrome, and the `kitty` terminal. It's opt-in
+because the package download is large on this link:
+
+```sh
+ansible-playbook playbooks/08_desktop.yml
+```
+
 ## General system configuration
 
 - Hostname: `threadripper.rhr.local`; MOTD shows the RavenHammer Research
   internal-system / authorized-access disclaimer.
 - Networking: netplan (`renderer: networkd`) configures all `en*` interfaces
-  with DHCPv4, DHCPv6, IPv6 RA, and IPv4/IPv6 link-local addresses.
+  with DHCPv4, DHCPv6, IPv6 RA, and IPv4/IPv6 link-local addresses. The address
+  is dynamic (currently `10.25.1.12/23`); a DHCP reservation on the router is
+  recommended rather than a static client config. To set a static address
+  manually (not applied by Ansible), edit `/etc/netplan/10-rhr-networkd.yaml`:
+  ```yaml
+  network:
+    version: 2
+    renderer: networkd
+    ethernets:
+      enp4s0:
+        addresses: [10.25.1.12/23]
+        routes:
+          - to: default
+            via: 10.25.0.1
+        nameservers:
+          addresses: [10.53.255.0]
+        link-local: [ ipv4, ipv6 ]
+        optional: true
+  ```
+  then run `sudo netplan apply` (note: Ansible's netplan task will overwrite
+  this file on re-run unless you disable it).
+- Console fonts: `kbd`, `console-setup`, `fonts-terminus`, and `fonts-unifont`
+  are installed with UTF-8 Terminus 16 configured in `/etc/default/console-setup`.
 - CLI tooling: `curl`, `wget`, `jq`, `ripgrep`, `parallel`, `git`, `htop`,
   `tmux`, `lm-sensors`, `nvme-cli`, `smartmontools`, `btrfs-progs`, `net-tools`,
   `bind9-dnsutils`, `fd-find`, `bat`, `tree`, `unzip`, `tcpdump`, `tshark`,

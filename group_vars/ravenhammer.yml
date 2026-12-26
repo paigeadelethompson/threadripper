@@ -85,15 +85,14 @@ amd_container_toolkit_key_url: "https://repo.radeon.com/rocm/rocm.gpg.key"
 
 # --- Desktop (opt-in via playbooks/08_desktop.yml) ---
 wayland_packages:
-  - wayland
   - wayland-protocols
+  - wayland-utils
   - xwayland
   - libwayland-client0
   - libwayland-server0
 
 kde_packages:
   - kde-full
-  - plasma-workspace-wayland
   - sddm
   - sddm-theme-breeze
   - kde-config-sddm
