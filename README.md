@@ -57,9 +57,17 @@ A NOCOW BTRFS swapfile `/swap/swapfile` in the dedicated `@swap` subvolume
 support hibernation. Keeping it outside `@` lets snapper snapshot the root
 subvolume while swap is active. GRUB passes
 `rootflags=subvol=@ resume=UUID=<root-uuid> resume_offset=<offset>` and
-`/etc/systemd/sleep.conf.d/hibernate.conf` selects `HibernateMode=disk`.
-Trigger with `sudo systemctl hibernate`. Do not use this swapfile for normal
-swapping pressure.
+`/etc/systemd/sleep.conf.d/99-no-auto-sleep.conf` selects `HibernateMode=disk`.
+Trigger hibernation manually with `sudo systemctl hibernate`. Do not use this
+swapfile for normal swapping pressure.
+
+**Automatic sleep is disabled globally:** `99-no-auto-sleep.conf` sets
+`AllowSuspend=no`, `AllowSuspendThenHibernate=no`, `AllowHybridSleep=no`
+(`AllowHibernation=yes` remains), `99-no-auto-sleep.conf` in
+`logind.conf.d` ignores idle/lid/suspend-key actions, and KDE Powerdevil's
+idle auto-suspend is set to `AutoSuspendAction=0` in `/home/{sq,freqy}/.config/powerdevilrc`.
+To re-enable suspend, change `AllowSuspend=no` and the logind `Handle*` keys
+back in group_vars/templates and re-run `playbooks/06_general_config.yml`.
 
 ## Docker and AMD GPU containers
 

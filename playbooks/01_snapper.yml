@@ -580,45 +580,6 @@
           register: baseline_snapshot
           changed_when: true
 
-        - name: "Configure systemd hibernate mode"
-          ansible.builtin.file:
-            path: /etc/systemd/sleep.conf.d
-            state: directory
-            owner: root
-            group: root
-            mode: "0755"
-
-        - name: "Install hibernate sleep configuration"
-          ansible.builtin.template:
-            src: sleep.conf.j2
-            dest: /etc/systemd/sleep.conf.d/hibernate.conf
-            owner: root
-            group: root
-            mode: "0644"
-
-        - name: "Configure logind hibernate key"
-          ansible.builtin.file:
-            path: /etc/systemd/logind.conf.d
-            state: directory
-            owner: root
-            group: root
-            mode: "0755"
-
-        - name: "Install logind hibernate configuration"
-          ansible.builtin.template:
-            src: logind-hibernate.conf.j2
-            dest: /etc/systemd/logind.conf.d/hibernate.conf
-            owner: root
-            group: root
-            mode: "0644"
-          register: logind_cfg
-
-        - name: "Restart systemd-logind"
-          ansible.builtin.systemd:
-            name: systemd-logind
-            state: restarted
-          when: logind_cfg.changed
-
         - name: "Verify hibernate swap and kernel resume parameters"
           ansible.builtin.command:
             argv: ["bash", "-lc", "swapon --show --noheadings; grep -o 'resume[^ ]*' /proc/cmdline; cat /sys/power/state"]

@@ -1,6 +1,6 @@
 # Hardware Manifest — threadripper
 
-Collected by Ansible (`playbooks/06_docs.yml`) on 2026-12-26T06:44:12Z.
+Collected by Ansible (`playbooks/06_docs.yml`) on 2026-12-26T08:18:18Z.
 
 ## System
 
@@ -32,7 +32,7 @@ Socket(s):                               1
 Stepping:                                2
 Microcode version:                       0x800820d
 Frequency boost:                         enabled
-CPU(s) scaling MHz:                      54%
+CPU(s) scaling MHz:                      56%
 CPU max MHz:                             4200.0000
 CPU min MHz:                             2200.0000
 BogoMIPS:                                5988.01
@@ -72,8 +72,8 @@ Vulnerability Vmscape:                   Mitigation; IBPB before exit to userspa
 
 ```text
                total        used        free      shared  buff/cache   available
-Mem:           121Gi       3.0Gi       3.3Gi       9.3Mi       116Gi       118Gi
-Swap:          129Gi       568Ki       129Gi
+Mem:           121Gi       4.5Gi       967Mi        43Mi       117Gi       117Gi
+Swap:          129Gi       700Ki       129Gi
 ```
 
 ## GPUs / PCI
@@ -153,6 +153,7 @@ TARGET                                                                          
 │ ├─/run/credentials/systemd-resolved.service                                                                      none                          tmpfs       ro,nosuid,nodev,noexec,relatime,nosymfollow,size=1024k,nr_inodes=1024,mode=700,inode64,noswap
 │ ├─/run/credentials/systemd-networkd.service                                                                      none                          tmpfs       ro,nosuid,nodev,noexec,relatime,nosymfollow,size=1024k,nr_inodes=1024,mode=700,inode64,noswap
 │ ├─/run/user/1000                                                                                                 tmpfs                         tmpfs       rw,nosuid,nodev,relatime,size=12741812k,nr_inodes=3185453,mode=700,uid=1000,gid=1000,inode64
+│ │ └─/run/user/1000/doc                                                                                           portal                        fuse.portal rw,nosuid,nodev,relatime,user_id=1000,group_id=1000
 │ ├─/run/user/109                                                                                                  tmpfs                         tmpfs       rw,nosuid,nodev,relatime,size=12741812k,nr_inodes=3185453,mode=700,uid=109,gid=111,inode64
 │ ├─/run/snapd/ns                                                                                                  tmpfs[/snapd/ns]              tmpfs       rw,nosuid,nodev,size=25483624k,nr_inodes=819200,mode=755,inode64
 │ │ ├─/run/snapd/ns/mesa-2604.mnt                                                                                  nsfs[mnt:[4026534523]]        nsfs        rw

@@ -14,7 +14,7 @@ Socket(s):                               1
 Stepping:                                2
 Microcode version:                       0x800820d
 Frequency boost:                         enabled
-CPU(s) scaling MHz:                      54%
+CPU(s) scaling MHz:                      56%
 CPU max MHz:                             4200.0000
 CPU min MHz:                             2200.0000
 BogoMIPS:                                5988.01

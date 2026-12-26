@@ -1,3 +1,3 @@
-/swap/swapfile file 129.5G 568K -1
+/swap/swapfile file 129.5G 700K -1
 resume=UUID=482e9693-148c-43cf-a580-4968d98eaa77
 resume_offset=105127168

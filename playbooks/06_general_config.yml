@@ -201,6 +201,66 @@
         or ('KbdInteractiveAuthentication no' not in sshd_effective.stdout)
         or ('AuthenticationMethods publickey' not in sshd_effective.stdout)
 
+    # --- No automatic sleep/hibernate (manual hibernate only) ---
+    - name: "Remove older split sleep/logind fragments"
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/systemd/sleep.conf.d/hibernate.conf
+        - /etc/systemd/logind.conf.d/hibernate.conf
+
+    - name: "Globally disable automatic suspend and hybrid sleep"
+      ansible.builtin.template:
+        src: sleep-no-auto.conf.j2
+        dest: /etc/systemd/sleep.conf.d/99-no-auto-sleep.conf
+        owner: root
+        group: root
+        mode: "0644"
+      register: sleep_no_auto
+
+    - name: "Disable logind idle/lid/suspend-key sleep actions"
+      ansible.builtin.template:
+        src: logind-no-auto-sleep.conf.j2
+        dest: /etc/systemd/logind.conf.d/99-no-auto-sleep.conf
+        owner: root
+        group: root
+        mode: "0644"
+      register: logind_no_auto
+
+    - name: "Reload systemd and restart logind for sleep policy"
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: sleep_no_auto.changed or logind_no_auto.changed
+
+    - name: "Restart systemd-logind"
+      ansible.builtin.systemd:
+        name: systemd-logind
+        state: restarted
+      when: logind_no_auto.changed
+
+    - name: "Ensure user config directories exist"
+      ansible.builtin.file:
+        path: "/home/{{ item }}/.config"
+        state: directory
+        owner: "{{ item }}"
+        group: "{{ item }}"
+        mode: "0700"
+      loop:
+        - sq
+        - freqy
+
+    - name: "Disable KDE Powerdevil idle auto-suspend for desktop users"
+      ansible.builtin.template:
+        src: powerdevilrc.j2
+        dest: "/home/{{ item }}/.config/powerdevilrc"
+        owner: "{{ item }}"
+        group: "{{ item }}"
+        mode: "0644"
+      loop:
+        - sq
+        - freqy
+
     # --- Firmware updates ---
     - name: "Install fwupd (fwupdmgr)"
       ansible.builtin.apt:

@@ -65,7 +65,8 @@ ansible-playbook playbooks/05_ollama.yml
    sized `RAM + 8G` lives in its own `@swap` subvolume mounted at `/swap`
    (a swapfile inside `@` makes `btrfs subvolume snapshot` fail with `EBUSY`).
    Kernel `resume=` / `resume_offset=` and
-   `systemd/sleep.conf.d/hibernate.conf` enable `systemctl hibernate`.
+   `systemd/sleep.conf.d/99-no-auto-sleep.conf` enable manual
+   `systemctl hibernate` while disabling automatic suspend/hybrid sleep.
 6. **Ollama VRAM budget.** Two older AMD GPUs (~18–20 GB VRAM total): the
    compose file limits loaded models, context length, KV cache type, and
    parallelism. Vulkan is left enabled for gfx1010/gfx1031 compatibility;
@@ -88,6 +89,11 @@ ansible-playbook playbooks/05_ollama.yml
    DHCPv4/v6 + IPv4/IPv6 link-local on `en*`; the address can change (currently
    `10.25.1.12`). Do not set a static IP in the playbooks — prefer a DHCP
    reservation; see README.md for the manual static-IP procedure.
+10. **No automatic sleep.** `06_general_config.yml` sets `AllowSuspend=no` /
+    `AllowHybridSleep=no` in `sleep.conf.d/99-no-auto-sleep.conf`, ignores
+    idle/lid/suspend keys in `logind.conf.d/99-no-auto-sleep.conf`, and sets
+    KDE Powerdevil `AutoSuspendAction=0` for `sq` and `freqy`. Manual
+    `systemctl hibernate` still works.
 
 ## Verification commands
 
