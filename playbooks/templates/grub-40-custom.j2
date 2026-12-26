@@ -1,0 +1,14 @@
+#!/bin/sh
+# Managed by Ansible — fallback entry for the original top-level BTRFS root (FS_TREE).
+# Use only if booting the new "@" subvolume fails; then re-run the snapper playbook.
+exec tail -n +4 $0
+menuentry 'Ubuntu (fallback: original root FS_TREE)' --class ubuntu --class gnu-linux --class gnu --class os {
+    recordfail
+    load_video
+    insmod gzio
+    insmod part_gpt
+    insmod ext2
+    search --no-floppy --fs-uuid --set=root {{ boot_uuid }}
+    linux /vmlinuz-{{ kernel_version }} root=UUID={{ root_uuid }} ro
+    initrd /initrd.img-{{ kernel_version }}
+}

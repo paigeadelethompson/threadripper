@@ -1,0 +1,24 @@
+
+
+============================ ROCm System Management Interface ============================
+====================================== Product Info ======================================
+GPU[0]		: Card Series: 		AMD Radeon RX 6700 XT
+GPU[0]		: Card Model: 		0x73df
+GPU[0]		: Card Vendor: 		Advanced Micro Devices, Inc. [AMD/ATI]
+GPU[0]		: Card SKU: 		D5121100
+GPU[0]		: Subsystem ID: 	-0x1bbb
+GPU[0]		: Device Rev: 		0xc1
+GPU[0]		: Node ID: 		4
+GPU[0]		: GUID: 		30002
+GPU[0]		: GFX Version: 		gfx1031
+GPU[1]		: Card Series: 		AMD Radeon RX 5700 XT
+GPU[1]		: Card Model: 		0x731f
+GPU[1]		: Card Vendor: 		Advanced Micro Devices, Inc. [AMD/ATI]
+GPU[1]		: Card SKU: 		N/A
+GPU[1]		: Subsystem ID: 	0x5701
+GPU[1]		: Device Rev: 		0xc1
+GPU[1]		: Node ID: 		5
+GPU[1]		: GUID: 		22570
+GPU[1]		: GFX Version: 		gfx1010
+==========================================================================================
+================================== End of ROCm SMI Log ===================================

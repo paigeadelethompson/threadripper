@@ -1,0 +1,97 @@
+---
+# 05 - Ollama compose stack under /opt/ravenhammer/ollama.
+# userns-remap prevents --net=host, so only 127.0.0.1:11434 on the host is
+# published to the container's 11434 port.
+- name: "Ollama compose stack"
+  hosts: ravenhammer
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: "Read dockremap subordinate UID from /etc/subuid"
+      ansible.builtin.command:
+        argv: ["awk", "-F:", "$1==\"dockremap\"{print $2; exit}", "/etc/subuid"]
+      register: dockremap_uid_cmd
+      changed_when: false
+      failed_when: dockremap_uid_cmd.stdout | trim == ""
+
+    - name: "Set dockremap_start fact"
+      ansible.builtin.set_fact:
+        dockremap_start: "{{ dockremap_uid_cmd.stdout | trim }}"
+
+    - name: "Create /opt/ravenhammer/ollama directory"
+      ansible.builtin.file:
+        path: "{{ ollama_install_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: "Create model storage directory owned by remapped container root"
+      ansible.builtin.file:
+        path: "{{ ollama_models_host_dir }}"
+        state: directory
+        owner: "{{ dockremap_start }}"
+        group: "{{ dockremap_start }}"
+        mode: "0775"
+        recurse: true
+
+    - name: "Disable host Ollama service if installed"
+      ansible.builtin.systemd:
+        name: ollama
+        enabled: false
+        state: stopped
+      failed_when: false
+
+    - name: "Install docker-compose.yml"
+      ansible.builtin.template:
+        src: docker-compose.yml.j2
+        dest: "{{ ollama_install_dir }}/docker-compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+      register: compose_file
+
+    - name: "Start or update Ollama stack"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - "-f"
+          - "{{ ollama_install_dir }}/docker-compose.yml"
+          - "up"
+          - "-d"
+      register: compose_up
+      changed_when: >-
+        ('Creating' in compose_up.stdout) or ('Recreating' in compose_up.stdout)
+        or ('Starting' in compose_up.stdout) or ('Pulling' in compose_up.stdout)
+        or ('Created' in compose_up.stdout) or compose_file.changed
+      failed_when: compose_up.rc != 0
+
+    - name: "Verify Ollama restart policy"
+      ansible.builtin.command:
+        argv: ["docker", "inspect", "ollama", "--format", "{% raw %}{{.HostConfig.RestartPolicy.Name}}{% endraw %}"]
+      register: restart_policy
+      changed_when: false
+      failed_when: restart_policy.stdout | trim != "unless-stopped"
+
+    - name: "Verify Ollama is listening only on loopback"
+      ansible.builtin.command:
+        argv: ["bash", "-lc", "ss -ltn | grep -q '127.0.0.1:11434' && ! ss -ltn | grep -qE '0\\.0\\.0\\.0:11434|\\[::\\]:11434'"]
+      register: listen_check
+      changed_when: false
+      failed_when: listen_check.rc != 0
+
+    - name: "Inspect Ollama startup logs for GPU backend"
+      ansible.builtin.command:
+        argv: ["docker", "logs", "--tail", "40", "ollama"]
+      register: ollama_logs
+      changed_when: false
+      failed_when: false
+
+    - name: "Ollama summary"
+      ansible.builtin.debug:
+        msg:
+          - "compose: {{ ollama_install_dir }}/docker-compose.yml"
+          - "image: {{ ollama_image }}; restart: {{ restart_policy.stdout | trim }}; host UID: {{ dockremap_start }}"
+          - "logs: {{ ollama_logs.stdout_lines[-12:] | default([]) }}"

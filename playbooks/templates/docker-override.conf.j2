@@ -1,0 +1,5 @@
+# Managed by Ansible — enable Docker userns-remap BEFORE daemon first run.
+# See https://gist.github.com/paigeadelethompson/7c02d00cf50117847500670d712d0fe7#file-ollama_docker_userns_remap-txt-L253
+[Service]
+ExecStart=
+ExecStart=/usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock --userns-remap={{ docker_userns_remap }}

@@ -1,0 +1,6 @@
+/etc/subuid:sq:100000:65536
+/etc/subuid:dockremap:165536:65536
+/etc/subuid:freqy:231072:65536
+/etc/subgid:sq:100000:65536
+/etc/subgid:dockremap:165536:65536
+/etc/subgid:freqy:231072:65536

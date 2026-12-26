@@ -1,0 +1,639 @@
+---
+# 01 - BTRFS subvolumes, snapper for the whole OS, hibernate swapfile, ephemeral /tmp.
+# If / is not BTRFS the entire snapper/subvolume/swap block is skipped; /tmp
+# tmpfs is still configured because it is independent of the root filesystem.
+- name: "BTRFS subvolumes, snapper, hibernate, and ephemeral /tmp"
+  hosts: ravenhammer
+  become: true
+  gather_facts: true
+  vars:
+    rsync_excludes:
+      - "/dev/*"
+      - "/proc/*"
+      - "/sys/*"
+      - "/run/*"
+      - "/tmp/*"
+      - "/boot/*"
+      - "/snap/*"
+      - "/.snapshots/*"
+      - "/mnt/*"
+      - "/media/*"
+      - "/swap.img"
+      - "/swap/*"
+      - "/home/*"
+      - "/var/cache/*"
+      - "/var/log/*"
+      - "/var/lib/docker/*"
+      - "/opt/*"
+      - "/usr/share/ollama/.ollama/*"
+
+  tasks:
+    - name: "Inspect root mount and UUIDs"
+      ansible.builtin.command:
+        argv: ["findmnt", "-no", "{{ item.prop }}", "{{ item.target }}"]
+      loop:
+        - { prop: FSTYPE,  target: "/" }
+        - { prop: UUID,    target: "/" }
+        - { prop: OPTIONS, target: "/" }
+        - { prop: UUID,    target: "/boot" }
+        - { prop: UUID,    target: "/boot/efi" }
+      register: mount_facts
+      changed_when: false
+
+    - name: "Read current kernel release"
+      ansible.builtin.command:
+        argv: ["uname", "-r"]
+      register: kernel_release
+      changed_when: false
+
+    - name: "Derive root filesystem facts"
+      ansible.builtin.set_fact:
+        root_fstype: "{{ mount_facts.results[0].stdout | trim }}"
+        root_uuid: "{{ mount_facts.results[1].stdout | trim }}"
+        root_options: "{{ mount_facts.results[2].stdout | trim }}"
+        boot_uuid: "{{ mount_facts.results[3].stdout | trim }}"
+        efi_uuid: "{{ mount_facts.results[4].stdout | trim }}"
+        kernel_version: "{{ kernel_release.stdout | trim }}"
+        root_is_btrfs: "{{ (mount_facts.results[0].stdout | trim) == 'btrfs' }}"
+        root_is_fs_tree: "{{ 'subvolid=5' in (mount_facts.results[2].stdout | trim).split(',') }}"
+        # Swap exists solely to support hibernate: system memory + 8 GiB headroom
+        # for the swsusp image and kernel metadata.
+        swap_size_bytes: "{{ (ansible_memtotal_mb + 8192) * 1024 * 1024 }}"
+        swap_size: "{{ (ansible_memtotal_mb + 8192) ~ 'M' }}"
+
+    - name: "Report root filesystem status"
+      ansible.builtin.debug:
+        msg: "root={{ root_fstype }} uuid={{ root_uuid }} options={{ root_options }}"
+
+    # ------------------------------------------------------------------
+    # /tmp: always tmpfs, ephemeral by design, bounded size.
+    # ------------------------------------------------------------------
+    - name: "Configure tmpfs override directory for /tmp"
+      ansible.builtin.file:
+        path: /etc/systemd/system/tmp.mount.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: "Install /tmp tmpfs drop-in"
+      ansible.builtin.template:
+        src: tmp-mount-override.conf.j2
+        dest: /etc/systemd/system/tmp.mount.d/override.conf
+        owner: root
+        group: root
+        mode: "0644"
+      register: tmp_override
+
+    - name: "Reload systemd units"
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: tmp_override.changed
+
+    - name: "Remount /tmp with bounded size"
+      ansible.builtin.command:
+        argv: ["mount", "-o", "remount,size={{ tmp_mount_size }},nr_inodes={{ tmp_mount_nr_inodes }}", "/tmp"]
+      changed_when: true
+
+    - name: "Verify /tmp is tmpfs"
+      ansible.builtin.command:
+        argv: ["findmnt", "-no", "FSTYPE,SOURCE", "/tmp"]
+      register: tmp_check
+      changed_when: false
+      failed_when: "'tmpfs' not in tmp_check.stdout"
+
+    # ------------------------------------------------------------------
+    # Snapper + BTRFS subvolumes + hibernate swap (skipped unless root is BTRFS).
+    # ------------------------------------------------------------------
+    - name: "Snapper, BTRFS subvolumes, and hibernate"
+      when: root_is_btrfs | bool
+      block:
+        - name: "Install snapper and rsync"
+          ansible.builtin.apt:
+            name:
+              - snapper
+              - rsync
+            state: present
+            update_cache: true
+
+        # ---- One-time conversion of the BTRFS FS_TREE (subvolid=5) root ----
+        - name: "Convert FS_TREE root to named @ subvolume"
+          when: (root_is_fs_tree | bool) and (btrfs_convert_root | bool)
+          block:
+            - name: "Inspect active swap devices"
+              ansible.builtin.command:
+                argv: ["swapon", "--show", "--noheadings", "--raw"]
+              register: active_swaps
+              changed_when: false
+
+            - name: "Turn off active swap before conversion"
+              ansible.builtin.command:
+                argv: ["swapoff", "{{ (item | trim).split()[0] }}"]
+              loop: "{{ active_swaps.stdout_lines | list }}"
+              when: active_swaps.stdout | trim | length > 0
+              changed_when: true
+
+            - name: "Remove file-backed swap from old root (partition swap is left untouched)"
+              ansible.builtin.file:
+                path: "{{ (item | trim).split()[0] }}"
+                state: absent
+              loop: "{{ active_swaps.stdout_lines | reject('match', '^/dev/') | list }}"
+
+            - name: "Remove swap lines from live fstab"
+              ansible.builtin.lineinfile:
+                path: /etc/fstab
+                regexp: '^[^#]\S+\s+\S+\s+swap\s'
+                state: absent
+
+            - name: "Create top-level staging mount directory"
+              ansible.builtin.file:
+                path: "{{ btrfs_top_mount }}"
+                state: directory
+                owner: root
+                group: root
+                mode: "0755"
+
+            - name: "Check if top-level subvolume is already staged"
+              ansible.builtin.command:
+                argv: ["findmnt", "-no", "FSTYPE", "{{ btrfs_top_mount }}"]
+              register: top_mount_check
+              changed_when: false
+              failed_when: false
+
+            - name: "Mount BTRFS top-level subvolume (subvolid=5)"
+              ansible.builtin.command:
+                argv:
+                  - mount
+                  - "-t"
+                  - btrfs
+                  - "-o"
+                  - "subvolid=5,defaults"
+                  - "UUID={{ root_uuid }}"
+                  - "{{ btrfs_top_mount }}"
+              changed_when: true
+              when: top_mount_check.rc != 0
+
+            - name: "Create named BTRFS subvolumes at top level"
+              ansible.builtin.command:
+                argv:
+                  - btrfs
+                  - subvolume
+                  - create
+                  - "{{ btrfs_top_mount }}/{{ item.name }}"
+                creates: "{{ btrfs_top_mount }}/{{ item.name }}"
+              loop: "{{ [{'name': btrfs_root_subvolume}] + [{'name': btrfs_snapshot_subvolume}] + btrfs_extra_subvolumes }}"
+              loop_control:
+                label: "{{ item.name }}"
+              register: created_subvols
+              changed_when: created_subvols.rc == 0
+
+            - name: "Ensure source mount directories exist"
+              ansible.builtin.file:
+                path: "{{ item.mount }}"
+                state: directory
+                owner: root
+                group: root
+                mode: "0755"
+              loop: "{{ btrfs_extra_subvolumes }}"
+              loop_control:
+                label: "{{ item.mount }}"
+
+            - name: "Copy existing directory contents into each named subvolume"
+              ansible.builtin.shell: |
+                set -o pipefail
+                if [ -d "{{ item.mount }}" ]; then
+                  has_content=$(find "{{ item.mount }}" -mindepth 1 -maxdepth 1 -print -quit)
+                  dest_empty=$(find "{{ btrfs_top_mount }}/{{ item.name }}" -mindepth 1 -maxdepth 1 -print -quit)
+                  if [ -n "$has_content" ] && [ -z "$dest_empty" ]; then
+                    rsync -aAXHS -x --numeric-ids "{{ item.mount }}/" "{{ btrfs_top_mount }}/{{ item.name }}/"
+                    echo "COPIED"
+                  fi
+                fi
+              loop: "{{ btrfs_extra_subvolumes }}"
+              loop_control:
+                label: "{{ item.name }} -> {{ item.mount }}"
+              register: extra_copies
+              changed_when: "'COPIED' in extra_copies.stdout"
+              failed_when: extra_copies.rc != 0
+
+            - name: "Check whether root has already been copied into @"
+              ansible.builtin.stat:
+                path: "{{ btrfs_top_mount }}/.ansible-btrfs-converted"
+              register: converted_marker
+
+            - name: "Copy running root filesystem into @ subvolume"
+              ansible.builtin.command:
+                argv: "{{ ['rsync', '-aAXHS', '-x', '--numeric-ids'] + (rsync_excludes | map('regex_replace', '^', '--exclude=') | list) + ['/', btrfs_top_mount + '/' + btrfs_root_subvolume + '/'] }}"
+              when: not converted_marker.stat.exists
+              register: root_copy
+              changed_when: true
+
+            - name: "Mark root copy complete"
+              ansible.builtin.file:
+                path: "{{ btrfs_top_mount }}/.ansible-btrfs-converted"
+                state: touch
+                owner: root
+                group: root
+                mode: "0600"
+              when: not converted_marker.stat.exists
+
+            - name: "Ensure all subvolume mountpoints exist inside @"
+              ansible.builtin.file:
+                path: "{{ btrfs_top_mount }}/@{{ item.mount }}"
+                state: directory
+                owner: root
+                group: root
+                mode: "0755"
+              loop: "{{ btrfs_extra_subvolumes + [{'mount': '/.snapshots'}] }}"
+              loop_control:
+                label: "{{ item.mount }}"
+
+            - name: "Write fstab for the new @ root"
+              ansible.builtin.template:
+                src: fstab.j2
+                dest: "{{ btrfs_top_mount }}/@/etc/fstab"
+                owner: root
+                group: root
+                mode: "0644"
+
+            - name: "Install GRUB fallback entry for the original FS_TREE root"
+              ansible.builtin.template:
+                src: grub-40-custom.j2
+                dest: /etc/grub.d/40_custom
+                owner: root
+                group: root
+                mode: "0755"
+
+            - name: "Give GRUB a 5s hidden timeout so fallback menu is reachable with Esc"
+              ansible.builtin.lineinfile:
+                path: "{{ item }}"
+                regexp: '^GRUB_TIMEOUT='
+                line: 'GRUB_TIMEOUT=5'
+              loop:
+                - /etc/default/grub
+                - "{{ btrfs_top_mount }}/@/etc/default/grub"
+
+            - name: "Set rootflags=subvol=@ in GRUB defaults"
+              ansible.builtin.lineinfile:
+                path: "{{ item }}"
+                regexp: '^GRUB_CMDLINE_LINUX='
+                line: 'GRUB_CMDLINE_LINUX="rootflags=subvol={{ btrfs_root_subvolume }}"'
+              loop:
+                - /etc/default/grub
+                - "{{ btrfs_top_mount }}/@/etc/default/grub"
+
+            - name: "Check GRUB config for rootflags"
+              ansible.builtin.command:
+                argv: ["grep", "-m", "1", "rootflags=subvol=", "/boot/grub/grub.cfg"]
+              register: grub_cfg
+              changed_when: false
+              failed_when: false
+
+            - name: "Regenerate GRUB configuration"
+              ansible.builtin.command:
+                argv: ["update-grub"]
+              changed_when: true
+              when: grub_cfg.rc != 0
+
+            - name: "Verify GRUB default entry boots @ subvolume"
+              ansible.builtin.command:
+                argv: ["grep", "-m", "1", "rootflags=subvol=@", "/boot/grub/grub.cfg"]
+              register: grub_verify
+              changed_when: false
+              failed_when: grub_verify.rc != 0
+
+            - name: "Unmount top-level staging mount before reboot"
+              ansible.builtin.command:
+                argv: ["umount", "{{ btrfs_top_mount }}"]
+              register: staging_umount
+              changed_when: staging_umount.rc == 0
+              failed_when: false
+
+            - name: "Reboot into the new @ root subvolume"
+              ansible.builtin.reboot:
+                reboot_timeout: 600
+                connect_timeout: 30
+                pre_reboot_delay: 2
+                post_reboot_delay: 10
+                test_command: "findmnt -no OPTIONS / | grep -Eq 'subvol=/?@(,|$)'"
+
+        # ---- Post-conversion: verify @ root, @swap subvolume, snapper, hibernate ----
+        - name: "Verify / is mounted from the named @ subvolume"
+          ansible.builtin.command:
+            argv: ["findmnt", "-no", "OPTIONS", "/"]
+          register: root_options_after
+          changed_when: false
+          failed_when: "'subvol=/@' not in root_options_after.stdout and 'subvol=@' not in root_options_after.stdout"
+
+        - name: "Remove BTRFS staging mount directory"
+          ansible.builtin.file:
+            path: "{{ btrfs_top_mount }}"
+            state: absent
+
+        - name: "Check if @swap subvolume exists"
+          ansible.builtin.shell: "btrfs subvolume list / | grep -qE ' path @swap$'"
+          register: swap_subvol_check
+          changed_when: false
+          failed_when: false
+
+        - name: "Ensure top-level staging mount for creating @swap"
+          ansible.builtin.file:
+            path: "{{ btrfs_top_mount }}"
+            state: directory
+            owner: root
+            group: root
+            mode: "0755"
+          when: swap_subvol_check.rc != 0
+
+        - name: "Mount BTRFS top-level subvolume to create @swap"
+          ansible.builtin.command:
+            argv:
+              - mount
+              - "-t"
+              - btrfs
+              - "-o"
+              - "subvolid=5,defaults"
+              - "UUID={{ root_uuid }}"
+              - "{{ btrfs_top_mount }}"
+          changed_when: true
+          when: swap_subvol_check.rc != 0
+
+        - name: "Create @swap subvolume"
+          ansible.builtin.command:
+            argv: ["btrfs", "subvolume", "create", "{{ btrfs_top_mount }}/@swap"]
+            creates: "{{ btrfs_top_mount }}/@swap"
+          changed_when: true
+          when: swap_subvol_check.rc != 0
+
+        - name: "Unmount top-level staging mount"
+          ansible.builtin.command:
+            argv: ["umount", "{{ btrfs_top_mount }}"]
+          changed_when: true
+          when: swap_subvol_check.rc != 0
+
+        - name: "Remove BTRFS staging mount directory"
+          ansible.builtin.file:
+            path: "{{ btrfs_top_mount }}"
+            state: absent
+          when: swap_subvol_check.rc != 0
+
+        - name: "Ensure /swap mountpoint exists"
+          ansible.builtin.file:
+            path: /swap
+            state: directory
+            owner: root
+            group: root
+            mode: "0755"
+
+        - name: "Remove legacy /swap.img fstab entry"
+          ansible.builtin.lineinfile:
+            path: /etc/fstab
+            regexp: '^/swap\.img\s+\S+\s+swap\s'
+            state: absent
+
+        - name: "Manage /swap and hibernate swapfile fstab entries"
+          ansible.builtin.blockinfile:
+            path: /etc/fstab
+            marker: "# {mark} ANSIBLE MANAGED BTRFS SWAP"
+            block: |
+              UUID={{ root_uuid }} /swap btrfs defaults,subvol=@swap,ssd,discard=async,space_cache=v2 0 1
+              {{ swap_file_path }} none swap sw 0 0
+
+        - name: "Mount /swap subvolume"
+          ansible.builtin.command:
+            argv: ["mount", "/swap"]
+          register: swap_mount
+          changed_when: swap_mount.rc == 0
+          failed_when: false
+
+        - name: "Turn off and remove legacy /swap.img"
+          ansible.builtin.shell: |
+            swapon --show --noheadings --raw | awk '{print $1}' | while read -r dev; do
+              if [ "$dev" = "/swap.img" ]; then swapoff "$dev"; fi
+            done
+            if [ -e /swap.img ]; then rm -f /swap.img; echo "REMOVED"; fi
+          register: legacy_swap_rm
+          changed_when: "'REMOVED' in legacy_swap_rm.stdout"
+
+        - name: "Check swapfile state and size"
+          ansible.builtin.stat:
+            path: "{{ swap_file_path }}"
+          register: swapfile_stat
+
+        - name: "Decide whether swapfile needs (re)creation"
+          ansible.builtin.set_fact:
+            swapfile_ok: "{{ swapfile_stat.stat.exists and (swapfile_stat.stat.size | int) == (swap_size_bytes | int) }}"
+
+        - name: "Turn off and remove swapfile whose size does not match system memory"
+          ansible.builtin.shell: |
+            set -e
+            if swapon --show --noheadings --raw | awk '{print $1}' | grep -qx '{{ swap_file_path }}'; then
+              swapoff '{{ swap_file_path }}'
+            fi
+            rm -f '{{ swap_file_path }}'
+          when: swapfile_stat.stat.exists and (not swapfile_ok)
+          changed_when: true
+
+        - name: "Create empty NOCOW hibernate swapfile in @swap"
+          ansible.builtin.file:
+            path: "{{ swap_file_path }}"
+            state: touch
+            owner: root
+            group: root
+            mode: "0600"
+          when: not swapfile_ok
+
+        - name: "Set NOCOW attribute on swapfile"
+          ansible.builtin.command:
+            argv: ["chattr", "+C", "{{ swap_file_path }}"]
+          changed_when: true
+          when: not swapfile_ok
+
+        - name: "Allocate hibernate-sized swapfile"
+          ansible.builtin.command:
+            argv: ["fallocate", "-l", "{{ swap_size }}", "{{ swap_file_path }}"]
+          changed_when: true
+          when: not swapfile_ok
+
+        - name: "Format swapfile"
+          ansible.builtin.command:
+            argv: ["mkswap", "{{ swap_file_path }}"]
+          changed_when: true
+          when: not swapfile_ok
+
+        - name: "Check active swap"
+          ansible.builtin.command:
+            argv: ["bash", "-lc", "swapon --show --noheadings --raw | awk '{print $1}'"]
+          register: active_swap_now
+          changed_when: false
+
+        - name: "Enable hibernate swapfile"
+          ansible.builtin.command:
+            argv: ["swapon", "{{ swap_file_path }}"]
+          changed_when: true
+          when: swap_file_path not in active_swap_now.stdout_lines
+
+        - name: "Compute physical resume offset of swapfile"
+          ansible.builtin.command:
+            argv: ["filefrag", "-v", "{{ swap_file_path }}"]
+          register: swap_frag
+          changed_when: false
+
+        - name: "Set resume_offset fact"
+          ansible.builtin.set_fact:
+            resume_offset: "{{ (swap_frag.stdout_lines | select('match', '^\\s*0:\\s') | first).split(':')[2].strip().split('..')[0].strip() }}"
+
+        - name: "Read current kernel resume_offset"
+          ansible.builtin.command:
+            argv: ["bash", "-lc", "grep -o 'resume_offset=[0-9]*' /proc/cmdline | head -1"]
+          register: current_resume_offset
+          changed_when: false
+          failed_when: false
+
+        - name: "Update GRUB resume offset when needed"
+          ansible.builtin.lineinfile:
+            path: "{{ item }}"
+            regexp: '^GRUB_CMDLINE_LINUX='
+            line: 'GRUB_CMDLINE_LINUX="rootflags=subvol={{ btrfs_root_subvolume }} resume=UUID={{ root_uuid }} resume_offset={{ resume_offset }}"'
+          loop:
+            - /etc/default/grub
+          when: ("resume_offset=" ~ resume_offset) not in current_resume_offset.stdout
+          register: grub_resume
+
+        - name: "Write initramfs resume configuration"
+          ansible.builtin.copy:
+            dest: /etc/initramfs-tools/conf.d/resume
+            content: "RESUME=UUID={{ root_uuid }}\n"
+            owner: root
+            group: root
+            mode: "0644"
+
+        - name: "Regenerate GRUB and initramfs for updated resume offset"
+          ansible.builtin.shell: "{{ item.cmd }}"
+          loop:
+            - { cmd: "update-grub" }
+            - { cmd: "update-initramfs -u -k all" }
+          changed_when: true
+          when: grub_resume.changed
+
+        - name: "Reboot to apply new kernel resume offset"
+          ansible.builtin.reboot:
+            reboot_timeout: 600
+            connect_timeout: 30
+            pre_reboot_delay: 2
+            post_reboot_delay: 10
+            test_command: "grep -q 'resume_offset={{ resume_offset }}' /proc/cmdline"
+          when: grub_resume.changed
+
+        - name: "Write snapper root configuration"
+          ansible.builtin.template:
+            src: snapper-config.j2
+            dest: /etc/snapper/configs/root
+            owner: root
+            group: root
+            mode: "0640"
+
+        - name: "Disable hourly timeline snapshots"
+          ansible.builtin.systemd:
+            name: snapper-timeline.timer
+            enabled: false
+            state: stopped
+
+        - name: "Enable snapper cleanup and boot timers"
+          ansible.builtin.systemd:
+            name: "{{ item }}"
+            enabled: true
+            state: started
+          loop:
+            - snapper-cleanup.timer
+            - snapper-boot.timer
+
+        - name: "Find existing hourly timeline snapshots"
+          ansible.builtin.command:
+            argv: ["bash", "-lc", "snapper -c root list --columns number,cleanup | awk '$2==\"timeline\"{print $1}'"]
+          register: timeline_snapshots
+          changed_when: false
+
+        - name: "Delete old hourly timeline snapshots"
+          ansible.builtin.command:
+            argv: ["snapper", "-c", "root", "delete", "{{ item }}"]
+          loop: "{{ timeline_snapshots.stdout_lines | list }}"
+          when: timeline_snapshots.stdout | trim | length > 0
+          changed_when: true
+
+        - name: "Check existing snapshots"
+          ansible.builtin.command:
+            argv: ["snapper", "-c", "root", "list"]
+          register: snapper_list
+          changed_when: false
+
+        - name: "Create baseline snapshot before any other provisioning"
+          ansible.builtin.command:
+            argv:
+              - snapper
+              - "-c"
+              - "root"
+              - "create"
+              - "--description"
+              - "pre-ansible-baseline"
+          when: (snapper_list.stdout | regex_search('(?m)^\\s*1\\s*\\|')) is none
+          register: baseline_snapshot
+          changed_when: true
+
+        - name: "Configure systemd hibernate mode"
+          ansible.builtin.file:
+            path: /etc/systemd/sleep.conf.d
+            state: directory
+            owner: root
+            group: root
+            mode: "0755"
+
+        - name: "Install hibernate sleep configuration"
+          ansible.builtin.template:
+            src: sleep.conf.j2
+            dest: /etc/systemd/sleep.conf.d/hibernate.conf
+            owner: root
+            group: root
+            mode: "0644"
+
+        - name: "Configure logind hibernate key"
+          ansible.builtin.file:
+            path: /etc/systemd/logind.conf.d
+            state: directory
+            owner: root
+            group: root
+            mode: "0755"
+
+        - name: "Install logind hibernate configuration"
+          ansible.builtin.template:
+            src: logind-hibernate.conf.j2
+            dest: /etc/systemd/logind.conf.d/hibernate.conf
+            owner: root
+            group: root
+            mode: "0644"
+          register: logind_cfg
+
+        - name: "Restart systemd-logind"
+          ansible.builtin.systemd:
+            name: systemd-logind
+            state: restarted
+          when: logind_cfg.changed
+
+        - name: "Verify hibernate swap and kernel resume parameters"
+          ansible.builtin.command:
+            argv: ["bash", "-lc", "swapon --show --noheadings; grep -o 'resume[^ ]*' /proc/cmdline; cat /sys/power/state"]
+          register: hibernate_verify
+          changed_when: false
+          failed_when: "'disk' not in hibernate_verify.stdout or 'resume=' not in hibernate_verify.stdout"
+
+        - name: "Show final snapper state"
+          ansible.builtin.command:
+            argv: ["snapper", "-c", "root", "list"]
+          register: snapper_final
+          changed_when: false
+
+        - name: "Snapper and hibernate summary"
+          ansible.builtin.debug:
+            msg:
+              - "{{ snapper_final.stdout_lines }}"
+              - "{{ hibernate_verify.stdout_lines }}"

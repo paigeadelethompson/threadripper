@@ -1,0 +1,51 @@
+---
+# 02 - AMD graphics driver and ROCm userspace (Ubuntu 26.10 native packages).
+# The in-kernel amdgpu driver is already loaded; this installs the userspace
+# Mesa graphics/Vulkan stack and ROCm compute tools for the two Radeon GPUs.
+- name: "AMD graphics driver and ROCm userspace"
+  hosts: ravenhammer
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: "Check for AMD PCI devices"
+      ansible.builtin.shell: "lspci -nn | grep -qi '1002:' && echo amd_present || echo none"
+      register: amd_pci_check
+      changed_when: false
+
+    - name: "Install AMD graphics driver and ROCm packages"
+      ansible.builtin.apt:
+        name: "{{ amd_driver_packages }}"
+        state: present
+        update_cache: true
+      when: "'amd_present' in amd_pci_check.stdout"
+
+    - name: "Add sq to render and video groups for local GPU access"
+      ansible.builtin.user:
+        name: sq
+        groups:
+          - render
+          - video
+        append: true
+      when: "'amd_present' in amd_pci_check.stdout"
+
+    - name: "Verify amdgpu kernel module and render nodes"
+      ansible.builtin.command:
+        argv: ["bash", "-lc", "lsmod | grep -q '^amdgpu' && ls /dev/dri/renderD* && test -e /dev/kfd"]
+      register: gpu_nodes
+      changed_when: false
+      when: "'amd_present' in amd_pci_check.stdout"
+
+    - name: "Probe ROCm GPUs (non-fatal on unsupported older gfx targets)"
+      ansible.builtin.command:
+        argv: ["rocm-smi", "--showproductname"]
+      register: rocm_probe
+      changed_when: false
+      failed_when: false
+      when: "'amd_present' in amd_pci_check.stdout"
+
+    - name: "Report AMD graphics status"
+      ansible.builtin.debug:
+        msg:
+          - "GPU render nodes: {{ gpu_nodes.stdout_lines | default([]) }}"
+          - "rocm-smi: {{ rocm_probe.stdout_lines | default(rocm_probe.stderr_lines | default([])) }}"

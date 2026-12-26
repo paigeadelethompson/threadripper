@@ -1,0 +1,102 @@
+---
+# 03 - Docker with userns-remap configured BEFORE the daemon runs for the first time.
+# Reference: https://gist.github.com/paigeadelethompson/7c02d00cf50117847500670d712d0fe7#file-ollama_docker_userns_remap-txt-L253
+- name: "Docker with userns-remap"
+  hosts: ravenhammer
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: "Ensure dockremap has a non-overlapping subordinate UID/GID range"
+      ansible.builtin.script:
+        cmd: "subuid_fix.py {{ docker_subuid_range_size }}"
+      register: subuid_result
+      changed_when: (subuid_result.stdout | from_json).changed
+      failed_when: subuid_result.rc != 0
+
+    - name: "Parse subordinate range result"
+      ansible.builtin.set_fact:
+        dockremap_start: "{{ (subuid_result.stdout | from_json).dockremap_start | string }}"
+
+    - name: "Show subordinate ID mapping"
+      ansible.builtin.debug:
+        msg: "dockremap subordinate range: {{ dockremap_start }}:{{ (dockremap_start | int) + docker_subuid_range_size - 1 }} (size {{ docker_subuid_range_size }})"
+
+    - name: "Pre-create system user dockremap before docker.io postinst"
+      ansible.builtin.user:
+        name: dockremap
+        system: true
+        shell: /usr/sbin/nologin
+        create_home: false
+        comment: "Docker userns-remap user"
+
+    - name: "Create /etc/docker directory"
+      ansible.builtin.file:
+        path: /etc/docker
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: "Create systemd drop-in for --userns-remap=default BEFORE first Docker start"
+      ansible.builtin.file:
+        path: /etc/systemd/system/docker.service.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: "Install docker.service userns-remap override"
+      ansible.builtin.template:
+        src: docker-override.conf.j2
+        dest: /etc/systemd/system/docker.service.d/docker-override.conf
+        owner: root
+        group: root
+        mode: "0644"
+      register: docker_override
+
+    - name: "Reload systemd so the drop-in applies during apt install"
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: docker_override.changed
+
+    - name: "Install Docker and Compose v2 (postinst may start Docker, but userns-remap is already active)"
+      ansible.builtin.apt:
+        name:
+          - docker.io
+          - docker-compose-v2
+        state: present
+        install_recommends: false
+        update_cache: true
+
+    - name: "Enable and start Docker"
+      ansible.builtin.systemd:
+        name: docker
+        enabled: true
+        state: started
+
+    - name: "Add sq to docker group"
+      ansible.builtin.user:
+        name: sq
+        groups:
+          - docker
+        append: true
+
+    - name: "Verify dockerd is running with --userns-remap=default"
+      ansible.builtin.command:
+        argv: ["bash", "-lc", "ps -eo args | grep -E '[d]ockerd' | grep -q -- '--userns-remap={{ docker_userns_remap }}'"]
+      register: remap_check
+      changed_when: false
+      failed_when: remap_check.rc != 0
+
+    - name: "Verify remapped Docker root directory exists"
+      ansible.builtin.stat:
+        path: "/var/lib/docker/{{ dockremap_start }}.{{ dockremap_start }}"
+      register: remapped_dir
+      failed_when: not remapped_dir.stat.exists
+
+    - name: "Docker summary"
+      ansible.builtin.debug:
+        msg:
+          - "dockerd userns-remap={{ docker_userns_remap }}, host UID/GID {{ dockremap_start }}"
+          - "remapped root: /var/lib/docker/{{ dockremap_start }}.{{ dockremap_start }}"

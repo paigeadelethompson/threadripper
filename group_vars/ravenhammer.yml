@@ -1,0 +1,146 @@
+---
+# Host: threadripper (10.25.1.11) — AMD Threadripper 2970WX + 2x old Radeon GPUs
+# Ubuntu 26.10 (stonking), BTRFS root currently mounted as FS_TREE (subvolid=5).
+
+# --- BTRFS / snapper ---
+btrfs_root_subvolume: "@"
+btrfs_snapshot_subvolume: ".snapshots"
+btrfs_top_mount: "/mnt/btrfs-top"
+
+# Named subvolumes created at top level and mounted into the new @ root.
+# Each of these is automatically outside root snapshots because it is a subvolume.
+btrfs_extra_subvolumes:
+  - { name: "@home",             mount: "/home" }
+  - { name: "@var_cache",        mount: "/var/cache" }
+  - { name: "@var_lib_docker",   mount: "/var/lib/docker" }
+  - { name: "@var_log",          mount: "/var/log" }
+  - { name: "@opt",              mount: "/opt" }
+  - { name: "@usr_share_ollama", mount: "/usr/share/ollama/.ollama" }
+  # Swap must live outside @: BTRFS refuses to snapshot a subvolume with an
+  # active swapfile, and snapshots would otherwise include the huge swapfile.
+  - { name: "@swap",             mount: "/swap" }
+
+swap_file_path: "/swap/swapfile"
+
+# Paths excluded from the root snapper config (relative to SUBVOLUME="/").
+# Subvolumes above are already excluded by BTRFS; these exclusions also cover
+# the running layout and non-subvolume paths that should never be snapshotted.
+snapper_excludes:
+  - home
+  - root
+  - var/lib/docker
+  - var/cache
+  - var/log
+  - tmp
+  - run
+  - mnt
+  - media
+  - opt
+  - usr/share/ollama/.ollama
+  - .snapshots
+  - swap
+  - swap.img
+
+snapper_space_limit: "0.3"
+snapper_free_limit: "0.2"
+snapper_number_limit: "30"
+snapper_number_limit_important: "10"
+snapper_timeline_limit_hourly: "10"
+snapper_timeline_limit_daily: "10"
+snapper_timeline_limit_weekly: "0"
+snapper_timeline_limit_monthly: "3"
+snapper_timeline_limit_yearly: "1"
+
+# Allow the playbook to perform the one-time BTRFS root subvolume conversion + reboot.
+btrfs_convert_root: true
+
+# --- /tmp tmpfs (ephemeral by design) ---
+tmp_mount_size: "16G"
+tmp_mount_nr_inodes: "1m"
+
+# --- AMD graphics / ROCm ---
+# In-kernel `amdgpu` plus Mesa graphics/Vulkan and ROCm runtime tools.
+# Avoid the `rocm` metapackage: it pulls ~300 MB librocblas5 + LLVM dev tools
+# that are not needed for Vulkan/ROCm inference on these older GPUs.
+amd_driver_packages:
+  - linux-firmware
+  - libdrm-dev
+  - mesa-vulkan-drivers
+  - libgl1-mesa-dri
+  - xserver-xorg-video-amdgpu
+  - rocm-smi
+  - rocminfo
+  - rocm-opencl-icd
+  - libamdhip64-7
+
+# --- Docker ---
+docker_userns_remap: "default"
+docker_subuid_range_size: 65536
+
+# --- AMD container toolkit ---
+# Ubuntu 26.10 (stonking) is not an AMD-supported suite; resolute (26.04) is
+# the closest supported release and its 1.4.0 packages install cleanly here.
+amd_container_toolkit_suite: "resolute"
+amd_container_toolkit_key_url: "https://repo.radeon.com/rocm/rocm.gpg.key"
+
+# --- General CLI tools ---
+general_tools_packages:
+  - curl
+  - wget
+  - jq
+  - ripgrep
+  - parallel
+  - git
+  - htop
+  - tmux
+  - lm-sensors
+  - nvme-cli
+  - smartmontools
+  - btrfs-progs
+  - net-tools
+  - bind9-dnsutils
+  - fd-find
+  - bat
+  - tree
+  - unzip
+  - tcpdump
+  - tshark
+  - python3-pip
+  - python3-venv
+  - nodejs
+  - npm
+
+# --- Users ---
+managed_user_groups:
+  - sudo
+  - adm
+  - cdrom
+  - dip
+  - plugdev
+  - video
+  - render
+  - audio
+  - input
+  - docker
+  - lpadmin
+  - lxd
+  - users
+
+# --- Ollama ---
+ollama_install_dir: "/opt/ravenhammer/ollama"
+ollama_models_host_dir: "/usr/share/ollama/.ollama"
+ollama_image: "ollama/ollama:0.40.9-rc1"
+# Tuned for 2x old AMD GPUs (~18-20 GB VRAM total):
+# - keep only 1 model loaded, short idle timeout, small context, q8_0 KV cache,
+#   flash attention, 1 parallel request.
+# - Vulkan stays enabled (default) in case the ROCm/HIP build does not support
+#   the older gfx1010 / gfx1031 GPUs.
+ollama_env:
+  OLLAMA_HOST: "0.0.0.0:11434"
+  OLLAMA_KEEP_ALIVE: "5m"
+  OLLAMA_MAX_LOADED_MODELS: "1"
+  OLLAMA_NUM_PARALLEL: "1"
+  OLLAMA_CONTEXT_LENGTH: "8192"
+  OLLAMA_FLASH_ATTENTION: "1"
+  OLLAMA_KV_CACHE_TYPE: "q8_0"
+  OLLAMA_NO_CLOUD: "1"

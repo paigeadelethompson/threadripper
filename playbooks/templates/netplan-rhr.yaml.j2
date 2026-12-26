@@ -1,0 +1,14 @@
+# Managed by Ansible — systemd-networkd via netplan.
+# All ethernet interfaces: DHCPv4 + DHCPv6 + IPv6 RA + IPv4/IPv6 link-local.
+network:
+  version: 2
+  renderer: networkd
+  ethernets:
+    all-ethernet:
+      match:
+        name: "en*"
+      dhcp4: true
+      dhcp6: true
+      accept-ra: true
+      link-local: [ ipv4, ipv6 ]
+      optional: true

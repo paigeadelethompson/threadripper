@@ -1,0 +1,16 @@
+ Static hostname: threadripper.rhr.local
+       Icon name: computer-desktop
+         Chassis: desktop 🖥️
+      Machine ID: cbb1c559d36247cf8d42d3bba61986ae
+         Boot ID: e02568472a334a5690227eab3904a75e
+    Product UUID: 03c00218-044d-0502-e406-910700080009
+Operating System: Ubuntu 26.10
+          Kernel: Linux 7.3.0-23-generic
+    Architecture: x86-64
+ Hardware Vendor: Gigabyte Technology Co., Ltd.
+  Hardware Model: X399 AORUS PRO
+ Hardware Serial: Default string
+Hardware Version: x.x
+Firmware Version: F2
+   Firmware Date: Wed 2019-12-11
+    Firmware Age: 7y 2w 1d

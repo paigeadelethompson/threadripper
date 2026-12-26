@@ -1,0 +1,3 @@
+# Managed by Ansible — /tmp is ephemeral tmpfs with a bounded size.
+[Mount]
+Options=mode=1777,strictatime,nosuid,nodev,size={{ tmp_mount_size }},nr_inodes={{ tmp_mount_nr_inodes }}

@@ -1,0 +1,19 @@
+# Ansible runtime artifacts
+.ansible/
+*.retry
+*.tmp
+vault_pass
+.vault_password
+secrets.yml
+
+# Python / local tooling
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Editor / OS noise
+.DS_Store
+._*
+*.swp
+*.swo
+*~

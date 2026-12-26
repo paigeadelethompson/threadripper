@@ -1,0 +1,23 @@
+---
+# Full provisioning of threadripper (10.25.1.11).
+# Order matters: snapper + baseline snapshot BEFORE any other package changes.
+- name: "01 - BTRFS subvolumes, snapper, and ephemeral /tmp"
+  ansible.builtin.import_playbook: playbooks/01_snapper.yml
+
+- name: "02 - AMD graphics driver and ROCm userspace"
+  ansible.builtin.import_playbook: playbooks/02_amd_driver.yml
+
+- name: "03 - Docker with userns-remap configured before first run"
+  ansible.builtin.import_playbook: playbooks/03_docker.yml
+
+- name: "04 - AMD container toolkit for Docker"
+  ansible.builtin.import_playbook: playbooks/04_amd_container_toolkit.yml
+
+- name: "05 - Ollama compose stack"
+  ansible.builtin.import_playbook: playbooks/05_ollama.yml
+
+- name: "06 - Hostname, MOTD, networking, lldpd, sudoers, SSH, mDNS"
+  ansible.builtin.import_playbook: playbooks/06_general_config.yml
+
+- name: "07 - Hardware manifest, AGENTS.md, README.md"
+  ansible.builtin.import_playbook: playbooks/07_docs.yml

@@ -1,0 +1,21 @@
+  # | Type   | Pre # | Date                            | User | Cleanup  | Description | Userdata
+----+--------+-------+---------------------------------+------+----------+-------------+---------
+ 0  | single |       |                                 | root |          | current     |         
+ 1  | single |       | Sat 26 Dec 2026 01:20:52 AM UTC | root | number   | boot        |         
+ 2  | pre    |       | Sat 26 Dec 2026 01:47:41 AM UTC | root | number   | apt         |         
+ 3  | post   |     2 | Sat 26 Dec 2026 01:47:55 AM UTC | root | number   | apt         |         
+ 4  | pre    |       | Sat 26 Dec 2026 01:51:48 AM UTC | root | number   | apt         |         
+ 5  | post   |     4 | Sat 26 Dec 2026 01:51:55 AM UTC | root | number   | apt         |         
+ 6  | pre    |       | Sat 26 Dec 2026 01:52:36 AM UTC | root | number   | apt         |         
+ 7  | post   |     6 | Sat 26 Dec 2026 01:52:36 AM UTC | root | number   | apt         |         
+ 8  | single |       | Sat 26 Dec 2026 02:00:25 AM UTC | root | timeline | timeline    |         
+ 9  | pre    |       | Sat 26 Dec 2026 02:03:52 AM UTC | root | number   | apt         |         
+10  | post   |     9 | Sat 26 Dec 2026 02:03:55 AM UTC | root | number   | apt         |         
+11  | pre    |       | Sat 26 Dec 2026 02:08:26 AM UTC | root | number   | apt         |         
+12  | post   |    11 | Sat 26 Dec 2026 02:08:30 AM UTC | root | number   | apt         |         
+13  | pre    |       | Sat 26 Dec 2026 02:17:33 AM UTC | root | number   | apt         |         
+14  | post   |    13 | Sat 26 Dec 2026 02:17:36 AM UTC | root | number   | apt         |         
+15  | pre    |       | Sat 26 Dec 2026 02:30:20 AM UTC | root | number   | apt         |         
+16  | post   |    15 | Sat 26 Dec 2026 02:30:28 AM UTC | root | number   | apt         |         
+17  | pre    |       | Sat 26 Dec 2026 02:44:02 AM UTC | root | number   | apt         |         
+18  | post   |    17 | Sat 26 Dec 2026 02:47:15 AM UTC | root | number   | apt         |         

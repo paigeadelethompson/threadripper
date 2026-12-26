@@ -1,0 +1,66 @@
+# Hardware Manifest — {{ ansible_hostname }}
+
+Collected by Ansible (`playbooks/06_docs.yml`) on {{ ansible_date_time.iso8601 }}.
+
+## System
+
+| Field | Value |
+| --- | --- |
+| Hostname | {{ ansible_hostname }} |
+| IP | {{ ansible_default_ipv4.address | default('10.25.1.11') }} |
+| OS | {{ ansible_distribution }} {{ ansible_distribution_version }} ({{ ansible_distribution_release }}) |
+| Kernel | {{ ansible_kernel }} |
+| Architecture | {{ ansible_architecture }} |
+| BIOS / Firmware | {{ ansible_bios_version | default('n/a') }} |
+
+## CPU
+
+```text
+{{ hw.lscpu }}
+```
+
+## Memory
+
+```text
+{{ hw.free }}
+```
+
+## GPUs / PCI
+
+```text
+{{ hw.gpu_pci }}
+```
+
+Full PCI tree: `manifest/lspci.txt`
+
+## ROCm / GPU userspace
+
+```text
+{{ hw.rocm_smi }}
+```
+
+## Storage
+
+```text
+{{ hw.lsblk }}
+```
+
+## Mounts
+
+```text
+{{ hw.findmnt }}
+```
+
+## USB, DMI, OS release
+
+- USB: `manifest/lsusb.txt`
+- DMI / memory modules: `manifest/dmidecode.txt`
+- OS release: `manifest/os_release.txt`
+
+## Docker / Snapper / Hibernate
+
+- `dockremap` subordinate UID/GID: `{{ dockremap_subuid }}`
+- Snapper configs and snapshots: `manifest/snapper_list.txt`
+- BTRFS subvolumes: `manifest/btrfs_vols.txt`
+- Swap / kernel resume: `manifest/swap.txt`
+- Docker info: `manifest/docker_info.txt`

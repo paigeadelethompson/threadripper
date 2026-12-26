@@ -1,0 +1,49 @@
+# Managed by Ansible — snapper configuration for the whole OS (root @ subvolume)
+# subvolume to snapshot
+SUBVOLUME="/"
+
+# filesystem type
+FSTYPE="btrfs"
+
+# btrfs qgroup for space aware cleanup algorithms
+QGROUP=""
+
+# fraction or absolute size of the filesystem the snapshots may use
+SPACE_LIMIT="{{ snapper_space_limit }}"
+
+# fraction or absolute size of the filesystem that should stay free
+FREE_LIMIT="{{ snapper_free_limit }}"
+
+# users and groups allowed to work with config
+ALLOW_USERS=""
+ALLOW_GROUPS=""
+
+# sync users and groups from ALLOW_USERS and ALLOW_GROUPS to .snapshots
+SYNC_ACL="no"
+
+# paths excluded from snapshots (relative to SUBVOLUME; comma-separated)
+# Home dirs, Docker state, caches, logs, tmp, and model weights are excluded.
+EXCLUDE="{{ snapper_excludes | join(',') }}"
+
+# start comparing pre- and post-snapshot in background after creating post-snapshot
+BACKGROUND_COMPARISON="yes"
+
+# run daily number cleanup
+NUMBER_CLEANUP="yes"
+NUMBER_MIN_AGE="1800"
+NUMBER_LIMIT="{{ snapper_number_limit }}"
+NUMBER_LIMIT_IMPORTANT="{{ snapper_number_limit_important }}"
+
+# no hourly timeline snapshots: only apt pre/post, boot, and manual snapshots
+TIMELINE_CREATE="no"
+TIMELINE_CLEANUP="no"
+TIMELINE_MIN_AGE="1800"
+TIMELINE_LIMIT_HOURLY="{{ snapper_timeline_limit_hourly }}"
+TIMELINE_LIMIT_DAILY="{{ snapper_timeline_limit_daily }}"
+TIMELINE_LIMIT_WEEKLY="{{ snapper_timeline_limit_weekly }}"
+TIMELINE_LIMIT_MONTHLY="{{ snapper_timeline_limit_monthly }}"
+TIMELINE_LIMIT_YEARLY="{{ snapper_timeline_limit_yearly }}"
+
+# cleanup empty pre-post pairs
+EMPTY_PRE_POST_CLEANUP="yes"
+EMPTY_PRE_POST_MIN_AGE="1800"

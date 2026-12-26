@@ -1,0 +1,4 @@
+# Managed by Ansible — LLDP advertisements
+configure system hostname {{ ansible_fqdn | default(ansible_hostname) }}
+configure system description "RavenHammer Research internal system"
+configure lldp portidsubtype ifname

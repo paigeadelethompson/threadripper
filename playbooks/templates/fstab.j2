@@ -1,0 +1,10 @@
+# Managed by Ansible — BTRFS named subvolume layout for snapper + hibernate swapfile
+# <file system> <mount point> <type> <options> <dump> <pass>
+UUID={{ root_uuid }} / btrfs defaults,subvol={{ btrfs_root_subvolume }},ssd,discard=async,space_cache=v2 0 1
+UUID={{ boot_uuid }} /boot ext4 defaults 0 2
+UUID={{ efi_uuid }} /boot/efi vfat defaults 0 2
+{{ swap_file_path }} none swap sw 0 0
+{% for sv in btrfs_extra_subvolumes %}
+UUID={{ root_uuid }} {{ sv.mount }} btrfs defaults,subvol={{ sv.name }},ssd,discard=async,space_cache=v2 0 1
+{% endfor %}
+UUID={{ root_uuid }} /.snapshots btrfs defaults,subvol={{ btrfs_snapshot_subvolume }},ssd,discard=async,space_cache=v2 0 1

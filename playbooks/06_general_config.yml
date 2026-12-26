@@ -1,0 +1,210 @@
+---
+# 06 - Hostname, MOTD, networking (netplan/systemd-networkd), lldpd,
+# sudoers, pubkey-only SSH, and mDNS (avahi).
+- name: "General system configuration"
+  hosts: ravenhammer
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: "Install general CLI tools"
+      ansible.builtin.apt:
+        name: "{{ general_tools_packages }}"
+        state: present
+        update_cache: true
+
+    - name: "Set FQDN hostname"
+      ansible.builtin.hostname:
+        name: threadripper.rhr.local
+
+    - name: "Set localhost /etc/hosts mapping for FQDN"
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        regexp: '^127\.0\.1\.1\s'
+        line: "127.0.1.1 threadripper.rhr.local threadripper"
+        state: present
+
+    - name: "Install RavenHammer Research MOTD disclaimer"
+      ansible.builtin.template:
+        src: motd.j2
+        dest: /etc/motd
+        owner: root
+        group: root
+        mode: "0644"
+
+    # --- Networking: keep netplan, rendered by systemd-networkd ---
+    - name: "Configure all ethernet interfaces via netplan/systemd-networkd"
+      ansible.builtin.template:
+        src: netplan-rhr.yaml.j2
+        dest: /etc/netplan/10-rhr-networkd.yaml
+        owner: root
+        group: root
+        mode: "0600"
+      register: netplan_cfg
+
+    - name: "Remove old installer netplan config"
+      ansible.builtin.file:
+        path: /etc/netplan/00-installer-config.yaml
+        state: absent
+      when: netplan_cfg.changed
+
+    - name: "Apply netplan configuration"
+      ansible.builtin.command:
+        argv: ["netplan", "apply"]
+      changed_when: true
+      when: netplan_cfg.changed
+
+    - name: "Wait for SSH connectivity after network reload"
+      ansible.builtin.wait_for_connection:
+        timeout: 60
+      when: netplan_cfg.changed
+
+    - name: "Ensure systemd-networkd is enabled and running"
+      ansible.builtin.systemd:
+        name: systemd-networkd
+        enabled: true
+        state: started
+
+    # --- LLDP ---
+    - name: "Install lldpd"
+      ansible.builtin.apt:
+        name: lldpd
+        state: present
+
+    - name: "Configure lldpd"
+      ansible.builtin.template:
+        src: lldpd.conf.j2
+        dest: /etc/lldpd.conf
+        owner: root
+        group: root
+        mode: "0644"
+      register: lldpd_conf
+
+    - name: "Enable and start lldpd at boot"
+      ansible.builtin.systemd:
+        name: lldpd
+        enabled: true
+        state: restarted
+      when: lldpd_conf.changed
+
+    - name: "Verify lldpd is running"
+      ansible.builtin.command:
+        argv: ["lldpctl"]
+      register: lldp_status
+      changed_when: false
+      failed_when: false
+
+    # --- Accounts and sudo ---
+    - name: "Ensure freqy account exists"
+      ansible.builtin.user:
+        name: freqy
+        state: present
+        create_home: true
+        shell: /bin/bash
+
+    - name: "Ensure sq and freqy have useful supplementary groups"
+      ansible.builtin.user:
+        name: "{{ item }}"
+        groups: "{{ managed_user_groups }}"
+        append: true
+      loop:
+        - sq
+        - freqy
+
+    - name: "Authorize controller pubkey for freqy"
+      ansible.builtin.authorized_key:
+        user: freqy
+        key: "{{ lookup('file', '/home/sq/.ssh/id_ed25519.pub') }}"
+        state: present
+        exclusive: false
+
+    - name: "Install sudoers for sq and freqy"
+      ansible.builtin.template:
+        src: sudoers-rhr.j2
+        dest: /etc/sudoers.d/rhr-admins
+        owner: root
+        group: root
+        mode: "0440"
+
+    - name: "Validate sudoers file"
+      ansible.builtin.command:
+        argv: ["visudo", "-cf", "/etc/sudoers.d/rhr-admins"]
+      changed_when: false
+
+    - name: "Remove bootstrap sudoers file"
+      ansible.builtin.file:
+        path: /etc/sudoers.d/ansible-nopasswd
+        state: absent
+
+    # --- SSH: pubkey only ---
+    - name: "Install SSH pubkey-only drop-in (first include wins)"
+      ansible.builtin.template:
+        src: sshd-pubkey-only.conf.j2
+        dest: /etc/ssh/sshd_config.d/00-rhr-pubkey-only.conf
+        owner: root
+        group: root
+        mode: "0644"
+      register: sshd_cfg
+
+    - name: "Remove conflicting cloud-init SSH drop-in"
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d/50-cloud-init.conf
+        state: absent
+
+    - name: "Remove old SSH drop-in path"
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d/99-rhr-pubkey-only.conf
+        state: absent
+
+    - name: "Validate sshd configuration"
+      ansible.builtin.command:
+        argv: ["sshd", "-t"]
+      changed_when: false
+
+    - name: "Restart sshd"
+      ansible.builtin.systemd:
+        name: ssh
+        state: restarted
+      when: sshd_cfg.changed
+
+    - name: "Verify SSH allows only publickey authentication"
+      ansible.builtin.command:
+        argv: ["bash", "-lc", "sshd -T | grep -Ei '^(kbdinteractiveauthentication|passwordauthentication|authenticationmethods) '"]
+      register: sshd_effective
+      changed_when: false
+      failed_when: >-
+        ('PasswordAuthentication no' not in sshd_effective.stdout)
+        or ('KbdInteractiveAuthentication no' not in sshd_effective.stdout)
+        or ('AuthenticationMethods publickey' not in sshd_effective.stdout)
+
+    # --- Firmware updates ---
+    - name: "Install fwupd (fwupdmgr)"
+      ansible.builtin.apt:
+        name: fwupd
+        state: present
+
+    - name: "Enable fwupd refresh timer"
+      ansible.builtin.systemd:
+        name: fwupd-refresh.timer
+        enabled: true
+        state: started
+      failed_when: false
+
+    # --- mDNS ---
+    - name: "Install avahi-daemon for mDNS"
+      ansible.builtin.apt:
+        name: avahi-daemon
+        state: present
+
+    - name: "Ensure avahi-daemon is enabled and running"
+      ansible.builtin.systemd:
+        name: avahi-daemon
+        enabled: true
+        state: started
+
+    - name: "General configuration summary"
+      ansible.builtin.debug:
+        msg:
+          - "hostname: {{ ansible_fqdn | default('threadripper.rhr.local') }}"
+          - "sudo: sq, freqy (NOPASSWD); ssh: pubkey only; lldpd + avahi-daemon enabled"
+          - "sshd effective: {{ sshd_effective.stdout_lines }}"

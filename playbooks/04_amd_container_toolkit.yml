@@ -1,0 +1,104 @@
+---
+# 04 - AMD Container Toolkit for Docker (CDI-based GPU passthrough).
+- name: "AMD container toolkit for Docker"
+  hosts: ravenhammer
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: "Install AMD APT signing key"
+      ansible.builtin.get_url:
+        url: "{{ amd_container_toolkit_key_url }}"
+        dest: /etc/apt/keyrings/rocm.asc
+        mode: "0644"
+
+    - name: "Add AMD container toolkit APT repository"
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/amd-container-toolkit.list
+        content: "deb [arch=amd64 signed-by=/etc/apt/keyrings/rocm.asc] https://repo.radeon.com/amd-container-toolkit/apt/ {{ amd_container_toolkit_suite }} main\n"
+        owner: root
+        group: root
+        mode: "0644"
+      register: toolkit_repo
+
+    - name: "Install AMD container toolkit"
+      ansible.builtin.apt:
+        name: amd-container-toolkit
+        state: present
+        update_cache: true
+
+    - name: "Check whether Docker daemon.json already has the AMD runtime"
+      ansible.builtin.command:
+        argv: ["grep", "-q", "amd", "/etc/docker/daemon.json"]
+      register: amd_runtime_configured
+      changed_when: false
+      failed_when: false
+
+    - name: "Configure Docker runtime for AMD GPUs"
+      ansible.builtin.command:
+        argv: ["amd-ctk", "runtime", "configure", "--runtime=docker"]
+      register: amd_ctk_configure
+      changed_when: true
+      when: amd_runtime_configured.rc != 0
+
+    - name: "Generate CDI specification for AMD GPUs"
+      ansible.builtin.command:
+        argv: ["amd-ctk", "cdi", "generate", "--output=/etc/cdi/amd.json"]
+      register: amd_cdi
+      changed_when: false
+
+    - name: "Allow remapped container UIDs to open AMD GPU device nodes"
+      ansible.builtin.copy:
+        dest: /etc/udev/rules.d/99-amd-gpu-userns-remap.rules
+        content: |
+          # Managed by Ansible: Docker runs with --userns-remap=default, so container
+          # root is an unprivileged host UID not in host render/video groups.
+          SUBSYSTEM=="drm", KERNEL=="renderD*", MODE="0666"
+          SUBSYSTEM=="drm", KERNEL=="card*", MODE="0666"
+          KERNEL=="kfd", MODE="0666"
+        owner: root
+        group: root
+        mode: "0644"
+      register: udev_rule
+
+    - name: "Reload udev rules"
+      ansible.builtin.command:
+        argv: ["udevadm", "control", "--reload-rules"]
+      changed_when: false
+      when: udev_rule.changed
+
+    - name: "Apply udev rules now"
+      ansible.builtin.command:
+        argv: ["udevadm", "trigger"]
+      changed_when: false
+      when: udev_rule.changed
+
+    - name: "Apply GPU device permissions immediately"
+      ansible.builtin.command:
+        argv: ["chmod", "666", "/dev/kfd"]
+      changed_when: false
+      failed_when: false
+
+    - name: "Apply DRM device permissions immediately"
+      ansible.builtin.shell: "chmod 666 /dev/dri/renderD* /dev/dri/card* 2>/dev/null || true"
+      changed_when: false
+
+    - name: "Restart Docker with AMD CDI configuration"
+      ansible.builtin.systemd:
+        name: docker
+        state: restarted
+        daemon_reload: true
+      when: amd_ctk_configure.changed or toolkit_repo.changed or udev_rule.changed
+
+    - name: "List AMD GPUs known to the toolkit"
+      ansible.builtin.command:
+        argv: ["amd-ctk", "gpu", "list"]
+      register: amd_gpu_list
+      changed_when: false
+      failed_when: false
+
+    - name: "AMD container toolkit summary"
+      ansible.builtin.debug:
+        msg:
+          - "amd-ctk gpu list: {{ amd_gpu_list.stdout_lines | default([]) }}"
+          - "CDI spec: /etc/cdi/amd.json; docker runtime configured for AMD GPUs"

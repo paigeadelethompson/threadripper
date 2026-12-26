@@ -1,0 +1,101 @@
+---
+# 06 - Collect hardware manifest from the target and write AGENTS.md / README.md
+# locally (in this Ansible project) and on the target under /opt/ravenhammer/.
+- name: "Hardware manifest, AGENTS.md, and README.md"
+  hosts: ravenhammer
+  become: true
+  gather_facts: true
+  vars:
+    project_dir: "{{ playbook_dir | dirname }}"
+
+  tasks:
+    - name: "Collect hardware and system inventory from target"
+      ansible.builtin.command:
+        argv: ["bash", "-lc", "{{ item.cmd }}"]
+      loop:
+        - { key: lscpu,        cmd: "lscpu" }
+        - { key: free,         cmd: "free -h" }
+        - { key: lspci,        cmd: "lspci -nnk" }
+        - { key: gpu_pci,      cmd: "lspci -nn | grep -Ei 'vga|3d|display'" }
+        - { key: lsusb,        cmd: "lsusb" }
+        - { key: lsblk,        cmd: "lsblk -o NAME,TYPE,FSTYPE,SIZE,MOUNTPOINT,UUID" }
+        - { key: findmnt,      cmd: "findmnt -o TARGET,SOURCE,FSTYPE,OPTIONS" }
+        - { key: os_release,   cmd: "cat /etc/os-release" }
+        - { key: uname,        cmd: "uname -a" }
+        - { key: hostnamectl,  cmd: "hostnamectl" }
+        - { key: dmidecode,    cmd: "dmidecode -t system,baseboard,memory 2>/dev/null || true" }
+        - { key: rocm_smi,     cmd: "rocm-smi --showproductname 2>&1 || true" }
+        - { key: rocminfo,     cmd: "rocminfo 2>&1 | head -60 || true" }
+        - { key: subuid,       cmd: "grep '.' /etc/subuid /etc/subgid" }
+        - { key: docker_info,  cmd: "docker info 2>&1 | head -60 || true" }
+        - { key: snapper_list, cmd: "snapper -c root list 2>&1 || true" }
+        - { key: btrfs_vols,   cmd: "btrfs subvolume list / 2>&1 || true" }
+        - { key: swap,         cmd: "swapon --show --noheadings; grep -o 'resume[^ ]*' /proc/cmdline" }
+      register: inventory_cmds
+      changed_when: false
+
+    - name: "Read root UUID and swap size for documentation"
+      ansible.builtin.command:
+        argv: ["bash", "-lc", "findmnt -no UUID /; stat -c %s {{ swap_file_path }} 2>/dev/null || echo 0"]
+      register: doc_facts
+      changed_when: false
+
+    - name: "Map collected outputs by key"
+      ansible.builtin.set_fact:
+        hw: "{{ dict(inventory_cmds.results | map(attribute='item.key') | zip(inventory_cmds.results | map(attribute='stdout'))) }}"
+        root_uuid: "{{ doc_facts.stdout_lines[0] | trim }}"
+        swap_size: "{{ (((doc_facts.stdout_lines[1] | int) / (1024**3)) | round(0, 'floor') | int) ~ 'G' }}"
+
+    - name: "Derive dockremap subordinate UID from collected subuid"
+      ansible.builtin.set_fact:
+        dockremap_subuid: "{{ (hw.subuid | regex_findall('dockremap:(\\d+):') | first) | default('unknown') }}"
+
+    - name: "Ensure local manifest directory exists"
+      ansible.builtin.file:
+        path: "{{ project_dir }}/manifest"
+        state: directory
+        mode: "0755"
+      delegate_to: localhost
+      become: false
+
+    - name: "Write raw hardware manifest files locally"
+      ansible.builtin.copy:
+        content: "{{ hw[item.key] }}\n"
+        dest: "{{ project_dir }}/manifest/{{ item.key }}.txt"
+        mode: "0644"
+      loop: "{{ inventory_cmds.results | map(attribute='item') | list }}"
+      delegate_to: localhost
+      become: false
+
+    - name: "Generate structured hardware manifest locally"
+      ansible.builtin.template:
+        src: hardware-manifest.md.j2
+        dest: "{{ project_dir }}/manifest/hardware-manifest.md"
+        mode: "0644"
+      delegate_to: localhost
+      become: false
+
+    - name: "Generate README.md locally"
+      ansible.builtin.template:
+        src: README.md.j2
+        dest: "{{ project_dir }}/README.md"
+        mode: "0644"
+      delegate_to: localhost
+      become: false
+
+    - name: "Copy README.md to target /opt/ravenhammer"
+      ansible.builtin.copy:
+        src: "{{ project_dir }}/README.md"
+        dest: /opt/ravenhammer/README.md
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: "Ensure AGENTS.md is not installed on the target"
+      ansible.builtin.file:
+        path: /opt/ravenhammer/AGENTS.md
+        state: absent
+
+    - name: "Docs summary"
+      ansible.builtin.debug:
+        msg: "Wrote hardware manifest, AGENTS.md, README.md locally; README.md copied to /opt/ravenhammer/"
