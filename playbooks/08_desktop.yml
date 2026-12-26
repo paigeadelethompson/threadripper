@@ -1,0 +1,88 @@
+---
+# 08 - Optional desktop: Wayland + full KDE Plasma / KDE userland, Firefox, Chrome.
+# Opt-in (heavy download): ansible-playbook playbooks/08_desktop.yml
+# Not imported by site.yml by default.
+- name: "Wayland, KDE Plasma, Firefox, and Chrome"
+  hosts: ravenhammer
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: "Install Wayland packages"
+      ansible.builtin.apt:
+        name: "{{ wayland_packages }}"
+        state: present
+        update_cache: true
+
+    - name: "Install full KDE Plasma and KDE userland"
+      ansible.builtin.apt:
+        name: "{{ kde_packages }}"
+        state: present
+        install_recommends: true
+
+    - name: "Add Google Chrome APT key"
+      ansible.builtin.get_url:
+        url: https://dl.google.com/linux/linux_signing_key.pub
+        dest: /etc/apt/keyrings/google-chrome.gpg
+        mode: "0644"
+
+    - name: "Add Google Chrome APT repository"
+      ansible.builtin.template:
+        src: chrome-list.j2
+        dest: /etc/apt/sources.list.d/google-chrome.list
+        owner: root
+        group: root
+        mode: "0644"
+      register: chrome_repo
+
+    - name: "Install Firefox and Google Chrome"
+      ansible.builtin.apt:
+        name: "{{ browser_packages }}"
+        state: present
+        update_cache: "{{ chrome_repo.changed }}"
+
+    - name: "Install kitty terminal"
+      ansible.builtin.apt:
+        name: "{{ terminal_packages }}"
+        state: present
+
+    - name: "Configure SDDM for Plasma Wayland"
+      ansible.builtin.file:
+        path: /etc/sddm.conf.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: "Write SDDM Wayland session preference"
+      ansible.builtin.template:
+        src: sddm-wayland.conf.j2
+        dest: /etc/sddm.conf.d/10-wayland.conf
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: "Disable conflicting display managers"
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: false
+        state: stopped
+      loop:
+        - gdm3
+        - lightdm
+      failed_when: false
+
+    - name: "Enable SDDM and graphical target"
+      ansible.builtin.systemd:
+        name: sddm
+        enabled: true
+        state: started
+
+    - name: "Set default boot target to graphical"
+      ansible.builtin.systemd:
+        name: graphical.target
+        state: set_default
+
+    - name: "Desktop summary"
+      ansible.builtin.debug:
+        msg: "Wayland + kde-full + Firefox + Chrome installed; SDDM set to plasmawayland"

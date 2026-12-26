@@ -7,6 +7,30 @@
   gather_facts: true
 
   tasks:
+    - name: "Install console font packages"
+      ansible.builtin.apt:
+        name:
+          - kbd
+          - console-setup
+          - fonts-terminus
+          - fonts-unifont
+        state: present
+
+    - name: "Configure UTF-8 Terminus console font"
+      ansible.builtin.template:
+        src: console-setup.j2
+        dest: /etc/default/console-setup
+        owner: root
+        group: root
+        mode: "0644"
+      register: console_setup_cfg
+
+    - name: "Apply console font configuration"
+      ansible.builtin.command:
+        argv: ["setupcon", "--save"]
+      changed_when: true
+      when: console_setup_cfg.changed
+
     - name: "Install general CLI tools"
       ansible.builtin.apt:
         name: "{{ general_tools_packages }}"

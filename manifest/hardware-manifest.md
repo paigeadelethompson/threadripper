@@ -7,7 +7,7 @@ Collected by Ansible (`playbooks/06_docs.yml`) on 2026-12-26T02:59:36Z.
 | Field | Value |
 | --- | --- |
 | Hostname | threadripper |
-| IP | 10.25.1.11 |
+| IP | 10.25.1.12 |
 | OS | Ubuntu 26.10 (stonking) |
 | Kernel | 7.3.0-23-generic |
 | Architecture | x86_64 |

@@ -1,13 +1,13 @@
 # AGENTS.md — Ansible provisioning for threadripper
 
-This directory holds **local Ansible playbooks** that provision `10.25.1.11`
+This directory holds **local Ansible playbooks** that provision `10.25.1.12`
 (hostname `threadripper`, Ubuntu 26.10).
 All system changes must be made through these playbooks, not ad-hoc commands.
 
 ## Layout
 
 - `site.yml` — entry point; imports playbooks in strict order.
-- `inventory.ini` — host `10.25.1.11`, user `sq`, `become` via sudo.
+- `inventory.ini` — host `10.25.1.12`, user `sq`, `become` via sudo.
 - `group_vars/ravenhammer.yml` — tunable variables (subvolumes, excludes,
   package lists, Docker/userns-remap, Ollama image and environment).
 - `playbooks/01_snapper.yml` — BTRFS subvolumes, root conversion + reboot,
@@ -24,6 +24,8 @@ All system changes must be made through these playbooks, not ad-hoc commands.
 - `playbooks/07_docs.yml` — collects `manifest/*` and generates `README.md`
   locally (plus copies `README.md` to `/opt/ravenhammer/` on the target).
   `AGENTS.md` is a plain static file in this repo root; no playbook installs it.
+- `playbooks/08_desktop.yml` — opt-in (not in `site.yml`): Wayland, `kde-full`
+  + KDE userland, SDDM on `plasmawayland`, Firefox, Google Chrome, `kitty`.
 - `playbooks/files/subuid_fix.py` — idempotent non-overlapping subordinate range allocator.
 - `playbooks/templates/` — Jinja2 templates for all managed files (resolved relative to `playbooks/`).
 
@@ -82,6 +84,10 @@ ansible-playbook playbooks/05_ollama.yml
    `snapper-boot.timer` (`OnBootSec=1`, one per boot), or manually with
    `sudo snapper -c root create --description "..."`. `snapper-cleanup.timer`
    runs 10 min after boot then daily, pruning to `NUMBER_LIMIT=30` snapshots.
+9. **Networking is DHCP.** Netplan (`/etc/netplan/10-rhr-networkd.yaml`) sets
+   DHCPv4/v6 + IPv4/IPv6 link-local on `en*`; the address can change (currently
+   `10.25.1.12`). Do not set a static IP in the playbooks — prefer a DHCP
+   reservation; see README.md for the manual static-IP procedure.
 
 ## Verification commands
 

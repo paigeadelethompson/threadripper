@@ -1,6 +1,6 @@
 # {{ ansible_hostname }} — provisioning and hardware notes
 
-Ansible-managed setup for `10.25.1.11` ({{ ansible_hostname }}), an AMD
+Ansible-managed setup for `10.25.1.12` ({{ ansible_hostname }}), an AMD
 Threadripper workstation running Ubuntu {{ ansible_distribution_version }}
 ({{ ansible_distribution_release }}), kernel `{{ ansible_kernel }}`.
 
@@ -10,7 +10,7 @@ Threadripper workstation running Ubuntu {{ ansible_distribution_version }}
 - **RAM:** 121 GiB
 - **GPUs:** 2x AMD Radeon (Navi 22 / RX 6700 and Navi 10 / RX 5700 XT), ~18–20 GB VRAM total
 - **Root storage:** 1.8 TiB BTRFS (`UUID={{ root_uuid | default('482e9693-148c-43cf-a580-4968d98eaa77') }}`), separate ext4 `/boot` and EFI partition
-- **Network:** `enp4s0` 1 GbE (10.25.1.11/23), plus 2x 10 GbE `ixgbe` (down)
+- **Network:** `enp4s0` 1 GbE (10.25.1.12/23), plus 2x 10 GbE `ixgbe` (down)
 
 Full details: `manifest/hardware-manifest.md` and `manifest/*.txt`.
 Operational rules for AI agents: `AGENTS.md`.
@@ -126,12 +126,45 @@ control is ever wanted, probe with `sudo sensors-detect --auto` (to check for
 an enableable Super I/O chip) or set a custom GPU curve via
 `/sys/class/hwmon/hwmon*/pwm1*` (not configured by these playbooks).
 
+## Optional desktop (not part of `site.yml`)
+
+`playbooks/08_desktop.yml` installs Wayland, `kde-full` (full KDE Plasma plus
+KDE userland applications), `plasma-workspace-wayland`, SDDM configured for
+`plasmawayland`, Firefox, Google Chrome, and the `kitty` terminal. It's opt-in
+because the package download is large on this link:
+
+```sh
+ansible-playbook playbooks/08_desktop.yml
+```
+
 ## General system configuration
 
 - Hostname: `threadripper.rhr.local`; MOTD shows the RavenHammer Research
   internal-system / authorized-access disclaimer.
 - Networking: netplan (`renderer: networkd`) configures all `en*` interfaces
-  with DHCPv4, DHCPv6, IPv6 RA, and IPv4/IPv6 link-local addresses.
+  with DHCPv4, DHCPv6, IPv6 RA, and IPv4/IPv6 link-local addresses. The address
+  is dynamic (currently `10.25.1.12/23`); a DHCP reservation on the router is
+  recommended rather than a static client config. To set a static address
+  manually (not applied by Ansible), edit `/etc/netplan/10-rhr-networkd.yaml`:
+  ```yaml
+  network:
+    version: 2
+    renderer: networkd
+    ethernets:
+      enp4s0:
+        addresses: [10.25.1.12/23]
+        routes:
+          - to: default
+            via: 10.25.0.1
+        nameservers:
+          addresses: [10.53.255.0]
+        link-local: [ ipv4, ipv6 ]
+        optional: true
+  ```
+  then run `sudo netplan apply` (note: Ansible's netplan task will overwrite
+  this file on re-run unless you disable it).
+- Console fonts: `kbd`, `console-setup`, `fonts-terminus`, and `fonts-unifont`
+  are installed with UTF-8 Terminus 16 configured in `/etc/default/console-setup`.
 - CLI tooling: `curl`, `wget`, `jq`, `ripgrep`, `parallel`, `git`, `htop`,
   `tmux`, `lm-sensors`, `nvme-cli`, `smartmontools`, `btrfs-progs`, `net-tools`,
   `bind9-dnsutils`, `fd-find`, `bat`, `tree`, `unzip`, `tcpdump`, `tshark`,

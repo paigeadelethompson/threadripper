@@ -1,6 +1,6 @@
 # threadripper — provisioning and hardware notes
 
-Ansible-managed setup for `10.25.1.11` (threadripper), an AMD
+Ansible-managed setup for `10.25.1.12` (threadripper), an AMD
 Threadripper workstation running Ubuntu 26.10
 (stonking), kernel `7.3.0-23-generic`.
 
@@ -10,7 +10,7 @@ Threadripper workstation running Ubuntu 26.10
 - **RAM:** 121 GiB
 - **GPUs:** 2x AMD Radeon (Navi 22 / RX 6700 and Navi 10 / RX 5700 XT), ~18–20 GB VRAM total
 - **Root storage:** 1.8 TiB BTRFS (`UUID=482e9693-148c-43cf-a580-4968d98eaa77`), separate ext4 `/boot` and EFI partition
-- **Network:** `enp4s0` 1 GbE (10.25.1.11/23), plus 2x 10 GbE `ixgbe` (down)
+- **Network:** `enp4s0` 1 GbE (10.25.1.12/23), plus 2x 10 GbE `ixgbe` (down)
 
 Full details: `manifest/hardware-manifest.md` and `manifest/*.txt`.
 Operational rules for AI agents: `AGENTS.md`.

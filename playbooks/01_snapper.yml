@@ -550,7 +550,7 @@
 
         - name: "Find existing hourly timeline snapshots"
           ansible.builtin.command:
-            argv: ["bash", "-lc", "snapper -c root list --columns number,cleanup | awk '$2==\"timeline\"{print $1}'"]
+            argv: ["bash", "-lc", "snapper -c root list --columns number,cleanup | awk -F'|' '$2 ~ /timeline/ {gsub(/[ ]/,\"\",$1); print $1}'"]
           register: timeline_snapshots
           changed_when: false
 

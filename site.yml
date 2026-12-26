@@ -1,5 +1,5 @@
 ---
-# Full provisioning of threadripper (10.25.1.11).
+# Full provisioning of threadripper (10.25.1.12).
 # Order matters: snapper + baseline snapshot BEFORE any other package changes.
 - name: "01 - BTRFS subvolumes, snapper, and ephemeral /tmp"
   ansible.builtin.import_playbook: playbooks/01_snapper.yml

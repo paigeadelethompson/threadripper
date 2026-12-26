@@ -1,5 +1,5 @@
 ---
-# Host: threadripper (10.25.1.11) — AMD Threadripper 2970WX + 2x old Radeon GPUs
+# Host: threadripper (10.25.1.12) — AMD Threadripper 2970WX + 2x old Radeon GPUs
 # Ubuntu 26.10 (stonking), BTRFS root currently mounted as FS_TREE (subvolid=5).
 
 # --- BTRFS / snapper ---
@@ -82,6 +82,28 @@ docker_subuid_range_size: 65536
 # the closest supported release and its 1.4.0 packages install cleanly here.
 amd_container_toolkit_suite: "resolute"
 amd_container_toolkit_key_url: "https://repo.radeon.com/rocm/rocm.gpg.key"
+
+# --- Desktop (opt-in via playbooks/08_desktop.yml) ---
+wayland_packages:
+  - wayland
+  - wayland-protocols
+  - xwayland
+  - libwayland-client0
+  - libwayland-server0
+
+kde_packages:
+  - kde-full
+  - plasma-workspace-wayland
+  - sddm
+  - sddm-theme-breeze
+  - kde-config-sddm
+
+browser_packages:
+  - firefox
+  - google-chrome-stable
+
+terminal_packages:
+  - kitty
 
 # --- General CLI tools ---
 general_tools_packages:
