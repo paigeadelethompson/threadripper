@@ -1,6 +1,6 @@
 # Hardware Manifest — threadripper
 
-Collected by Ansible (`playbooks/06_docs.yml`) on 2026-12-26T03:28:55Z.
+Collected by Ansible (`playbooks/06_docs.yml`) on 2026-12-26T06:44:12Z.
 
 ## System
 
@@ -72,8 +72,8 @@ Vulnerability Vmscape:                   Mitigation; IBPB before exit to userspa
 
 ```text
                total        used        free      shared  buff/cache   available
-Mem:           121Gi       2.3Gi       557Mi       1.8Mi       119Gi       119Gi
-Swap:          129Gi       1.0Mi       129Gi
+Mem:           121Gi       3.0Gi       3.3Gi       9.3Mi       116Gi       118Gi
+Swap:          129Gi       568Ki       129Gi
 ```
 
 ## GPUs / PCI
@@ -117,70 +117,86 @@ GPU[1]		: GFX Version: 		gfx1010
 ## Storage
 
 ```text
-NAME        TYPE FSTYPE     SIZE MOUNTPOINT        UUID
-loop0       loop squashfs   1.5M /snap/hwctl/131   
-loop1       loop squashfs  66.8M /snap/core24/2124 
-loop2       loop squashfs  44.7M /snap/snapd/28254 
-sda         disk            1.8T                   
-├─sda1      part vfat         1G /boot/efi         80C0-04FD
-├─sda2      part ext4         4G /boot             fdb01109-524b-4f78-a36e-3f617c9c165e
-└─sda3      part btrfs      1.8T /var/log          482e9693-148c-43cf-a580-4968d98eaa77
-sdb         disk            1.8T                   
-└─sdb1      part            1.8T                   
-sdc         disk            1.8T                   
-└─sdc1      part            1.8T                   
-nvme2n1     disk          931.5G                   
-└─nvme2n1p1 part xfs      931.5G                   9d0021f7-28c7-4558-88c3-898b7956c694
-nvme1n1     disk          931.5G                   
-└─nvme1n1p1 part xfs      931.5G                   b97f5c87-fc44-4e71-aa58-fcf3c3f6d672
-nvme0n1     disk          931.5G                   
-└─nvme0n1p1 part xfs      931.5G                   cb28ba3c-4d84-4147-a71c-6bf194545871
+NAME        TYPE FSTYPE     SIZE MOUNTPOINT                   UUID
+loop0       loop squashfs   1.5M /snap/hwctl/131              
+loop1       loop squashfs  66.8M /snap/core24/2124            
+loop2       loop squashfs  44.7M /snap/snapd/28254            
+loop3       loop squashfs  60.7M /snap/core26/848             
+loop4       loop squashfs     4K /snap/bare/5                 
+loop5       loop squashfs  91.7M /snap/gtk-common-themes/1535 
+loop6       loop squashfs 298.6M /snap/firefox/9387           
+loop7       loop squashfs 205.2M /snap/mesa-2604/123          
+loop8       loop squashfs 473.1M /snap/gnome-core26/40        
+sda         disk            1.8T                              
+├─sda1      part vfat         1G /boot/efi                    80C0-04FD
+├─sda2      part ext4         4G /boot                        fdb01109-524b-4f78-a36e-3f617c9c165e
+└─sda3      part btrfs      1.8T /var/log                     482e9693-148c-43cf-a580-4968d98eaa77
+sdb         disk            1.8T                              
+└─sdb1      part            1.8T                              
+sdc         disk            1.8T                              
+└─sdc1      part            1.8T                              
+nvme2n1     disk          931.5G                              
+└─nvme2n1p1 part xfs      931.5G                              9d0021f7-28c7-4558-88c3-898b7956c694
+nvme1n1     disk          931.5G                              
+└─nvme1n1p1 part xfs      931.5G                              b97f5c87-fc44-4e71-aa58-fcf3c3f6d672
+nvme0n1     disk          931.5G                              
+└─nvme0n1p1 part xfs      931.5G                              cb28ba3c-4d84-4147-a71c-6bf194545871
 ```
 
 ## Mounts
 
 ```text
-TARGET                                        SOURCE                        FSTYPE      OPTIONS
-/                                             /dev/sda3[/@]                 btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=257,subvol=/@
-├─/run                                        tmpfs                         tmpfs       rw,nosuid,nodev,size=25483624k,nr_inodes=819200,mode=755,inode64
-│ ├─/run/credentials/systemd-journald.service none                          tmpfs       ro,nosuid,nodev,noexec,relatime,nosymfollow,size=1024k,nr_inodes=1024,mode=700,inode64,noswap
-│ ├─/run/credentials/systemd-resolved.service none                          tmpfs       ro,nosuid,nodev,noexec,relatime,nosymfollow,size=1024k,nr_inodes=1024,mode=700,inode64,noswap
-│ ├─/run/credentials/systemd-networkd.service none                          tmpfs       ro,nosuid,nodev,noexec,relatime,nosymfollow,size=1024k,nr_inodes=1024,mode=700,inode64,noswap
-│ ├─/run/user/1000                            tmpfs                         tmpfs       rw,nosuid,nodev,relatime,size=12741812k,nr_inodes=3185453,mode=700,uid=1000,gid=1000,inode64
-│ ├─/run/credentials/getty@tty1.service       none                          tmpfs       ro,nosuid,nodev,noexec,relatime,nosymfollow,size=1024k,nr_inodes=1024,mode=700,inode64,noswap
-│ └─/run/snapd/ns                             tmpfs[/snapd/ns]              tmpfs       rw,nosuid,nodev,size=25483624k,nr_inodes=819200,mode=755,inode64
-├─/snap/hwctl/131                             /dev/loop0                    squashfs    ro,nodev,relatime,errors=continue,threads=single
-├─/dev                                        devtmpfs                      devtmpfs    rw,nosuid,size=4096k,nr_inodes=15911455,mode=755,inode64
-│ ├─/dev/mqueue                               mqueue                        mqueue      rw,nosuid,nodev,noexec,relatime
-│ ├─/dev/hugepages                            hugetlbfs                     hugetlbfs   rw,nosuid,nodev,relatime,pagesize=2M
-│ ├─/dev/shm                                  tmpfs                         tmpfs       rw,nosuid,nodev,inode64,usrquota
-│ └─/dev/pts                                  devpts                        devpts      rw,nosuid,noexec,relatime,gid=5,mode=600,ptmxmode=000
-├─/sys                                        sysfs                         sysfs       rw,nosuid,nodev,noexec,relatime
-│ ├─/sys/kernel/tracing                       tracefs                       tracefs     rw,nosuid,nodev,noexec,relatime
-│ ├─/sys/kernel/debug                         debugfs                       debugfs     rw,nosuid,nodev,noexec,relatime
-│ ├─/sys/fs/fuse/connections                  fusectl                       fusectl     rw,nosuid,nodev,noexec,relatime
-│ ├─/sys/kernel/security                      securityfs                    securityfs  rw,nosuid,nodev,noexec,relatime
-│ ├─/sys/fs/cgroup                            cgroup2                       cgroup2     rw,nosuid,nodev,noexec,relatime,nsdelegate,memory_recursiveprot,memory_hugetlb_accounting
-│ ├─/sys/fs/pstore                            none                          pstore      rw,nosuid,nodev,noexec,relatime
-│ ├─/sys/firmware/efi/efivars                 efivarfs                      efivarfs    rw,nosuid,nodev,noexec,relatime
-│ ├─/sys/fs/bpf                               bpf                           bpf         rw,nosuid,nodev,noexec,relatime,mode=700
-│ └─/sys/kernel/config                        configfs                      configfs    rw,nosuid,nodev,noexec,relatime
-├─/proc                                       proc                          proc        rw,nosuid,nodev,noexec,relatime
-│ └─/proc/sys/fs/binfmt_misc                  systemd-1                     autofs      rw,relatime,fd=40,pgrp=1,timeout=0,minproto=5,maxproto=5,direct,pipe_ino=27764
-│   └─/proc/sys/fs/binfmt_misc                binfmt_misc                   binfmt_misc rw,nosuid,nodev,noexec,relatime
-├─/tmp                                        tmpfs                         tmpfs       rw,nosuid,nodev,size=16777216k,nr_inodes=1048576,inode64
-├─/.snapshots                                 /dev/sda3[/.snapshots]        btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=256,subvol=/.snapshots
-├─/home                                       /dev/sda3[/@home]             btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=258,subvol=/@home
-├─/snap/core24/2124                           /dev/loop1                    squashfs    ro,nodev,relatime,errors=continue,threads=single
-├─/var/cache                                  /dev/sda3[/@var_cache]        btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=259,subvol=/@var_cache
-├─/snap/snapd/28254                           /dev/loop2                    squashfs    ro,nodev,relatime,errors=continue,threads=single
-├─/var/log                                    /dev/sda3[/@var_log]          btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=261,subvol=/@var_log
-├─/var/lib/docker                             /dev/sda3[/@var_lib_docker]   btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=260,subvol=/@var_lib_docker
-├─/opt                                        /dev/sda3[/@opt]              btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=262,subvol=/@opt
-├─/swap                                       /dev/sda3[/@swap]             btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=265,subvol=/@swap
-├─/usr/share/ollama/.ollama                   /dev/sda3[/@usr_share_ollama] btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=263,subvol=/@usr_share_ollama
-└─/boot                                       /dev/sda2                     ext4        rw,relatime
-  └─/boot/efi                                 /dev/sda1                     vfat        rw,relatime,fmask=0022,dmask=0022,codepage=437,iocharset=iso8859-1,shortname=mixed,errors=remount-ro
+TARGET                                                                                                             SOURCE                        FSTYPE      OPTIONS
+/                                                                                                                  /dev/sda3[/@]                 btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=257,subvol=/@
+├─/run                                                                                                             tmpfs                         tmpfs       rw,nosuid,nodev,size=25483624k,nr_inodes=819200,mode=755,inode64
+│ ├─/run/credentials/systemd-journald.service                                                                      none                          tmpfs       ro,nosuid,nodev,noexec,relatime,nosymfollow,size=1024k,nr_inodes=1024,mode=700,inode64,noswap
+│ ├─/run/credentials/systemd-resolved.service                                                                      none                          tmpfs       ro,nosuid,nodev,noexec,relatime,nosymfollow,size=1024k,nr_inodes=1024,mode=700,inode64,noswap
+│ ├─/run/credentials/systemd-networkd.service                                                                      none                          tmpfs       ro,nosuid,nodev,noexec,relatime,nosymfollow,size=1024k,nr_inodes=1024,mode=700,inode64,noswap
+│ ├─/run/user/1000                                                                                                 tmpfs                         tmpfs       rw,nosuid,nodev,relatime,size=12741812k,nr_inodes=3185453,mode=700,uid=1000,gid=1000,inode64
+│ ├─/run/user/109                                                                                                  tmpfs                         tmpfs       rw,nosuid,nodev,relatime,size=12741812k,nr_inodes=3185453,mode=700,uid=109,gid=111,inode64
+│ ├─/run/snapd/ns                                                                                                  tmpfs[/snapd/ns]              tmpfs       rw,nosuid,nodev,size=25483624k,nr_inodes=819200,mode=755,inode64
+│ │ ├─/run/snapd/ns/mesa-2604.mnt                                                                                  nsfs[mnt:[4026534523]]        nsfs        rw
+│ │ └─/run/snapd/ns/firefox.mnt                                                                                    nsfs[mnt:[4026534524]]        nsfs        rw
+│ └─/run/docker/netns/5c8ff5c33d7e                                                                                 nsfs[net:[4026534532]]        nsfs        rw
+├─/snap/hwctl/131                                                                                                  /dev/loop0                    squashfs    ro,nodev,relatime,errors=continue,threads=single
+├─/dev                                                                                                             devtmpfs                      devtmpfs    rw,nosuid,size=4096k,nr_inodes=15911455,mode=755,inode64
+│ ├─/dev/mqueue                                                                                                    mqueue                        mqueue      rw,nosuid,nodev,noexec,relatime
+│ ├─/dev/hugepages                                                                                                 hugetlbfs                     hugetlbfs   rw,nosuid,nodev,relatime,pagesize=2M
+│ ├─/dev/shm                                                                                                       tmpfs                         tmpfs       rw,nosuid,nodev,inode64,usrquota
+│ └─/dev/pts                                                                                                       devpts                        devpts      rw,nosuid,noexec,relatime,gid=5,mode=600,ptmxmode=000
+├─/sys                                                                                                             sysfs                         sysfs       rw,nosuid,nodev,noexec,relatime
+│ ├─/sys/kernel/tracing                                                                                            tracefs                       tracefs     rw,nosuid,nodev,noexec,relatime
+│ ├─/sys/kernel/debug                                                                                              debugfs                       debugfs     rw,nosuid,nodev,noexec,relatime
+│ ├─/sys/fs/fuse/connections                                                                                       fusectl                       fusectl     rw,nosuid,nodev,noexec,relatime
+│ ├─/sys/kernel/security                                                                                           securityfs                    securityfs  rw,nosuid,nodev,noexec,relatime
+│ ├─/sys/fs/cgroup                                                                                                 cgroup2                       cgroup2     rw,nosuid,nodev,noexec,relatime,nsdelegate,memory_recursiveprot,memory_hugetlb_accounting
+│ ├─/sys/fs/pstore                                                                                                 none                          pstore      rw,nosuid,nodev,noexec,relatime
+│ ├─/sys/firmware/efi/efivars                                                                                      efivarfs                      efivarfs    rw,nosuid,nodev,noexec,relatime
+│ ├─/sys/fs/bpf                                                                                                    bpf                           bpf         rw,nosuid,nodev,noexec,relatime,mode=700
+│ └─/sys/kernel/config                                                                                             configfs                      configfs    rw,nosuid,nodev,noexec,relatime
+├─/proc                                                                                                            proc                          proc        rw,nosuid,nodev,noexec,relatime
+│ └─/proc/sys/fs/binfmt_misc                                                                                       systemd-1                     autofs      rw,relatime,fd=40,pgrp=1,timeout=0,minproto=5,maxproto=5,direct,pipe_ino=27764
+│   └─/proc/sys/fs/binfmt_misc                                                                                     binfmt_misc                   binfmt_misc rw,nosuid,nodev,noexec,relatime
+├─/tmp                                                                                                             tmpfs                         tmpfs       rw,nosuid,nodev,size=16777216k,nr_inodes=1048576,inode64
+├─/.snapshots                                                                                                      /dev/sda3[/.snapshots]        btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=256,subvol=/.snapshots
+├─/home                                                                                                            /dev/sda3[/@home]             btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=258,subvol=/@home
+├─/snap/core24/2124                                                                                                /dev/loop1                    squashfs    ro,nodev,relatime,errors=continue,threads=single
+├─/var/cache                                                                                                       /dev/sda3[/@var_cache]        btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=259,subvol=/@var_cache
+├─/snap/snapd/28254                                                                                                /dev/loop2                    squashfs    ro,nodev,relatime,errors=continue,threads=single
+├─/var/log                                                                                                         /dev/sda3[/@var_log]          btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=261,subvol=/@var_log
+├─/var/lib/docker                                                                                                  /dev/sda3[/@var_lib_docker]   btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=260,subvol=/@var_lib_docker
+│ └─/var/lib/docker/165536.165536/overlay2/c9cf37f6b6421f0509e43e4f2a2234f4fe85e83e6750946f6d6c637190f7a1f9/merged overlay                       overlay     rw,relatime,lowerdir=/var/lib/docker/165536.165536/overlay2/l/VPATUHAYJYDMPSKDUGW65UMQQP:/var/lib/docker/165536.165536/overlay2/l/5ERBNQEOU46CJM7D6FJTS3G2KX:/var/lib/docker/165536.165536/overlay2/l/WQ6BJIL5FZ2OUZ6GRZQ67MOZ75:/var/lib/docker/165536.165536/overlay2/l/ZROTN6GYZZQ6Z767VDVZP3A2JU:/var/lib/docker/165536.165536/overlay2/l/ZWAI25FYO4DFZ3D5XCZNXMRHKG,upperdir=/var/lib/docker/165536.165536/overlay2/c9cf37f6b6421f0509e43e4f2a2234f4fe85e83e6750946f6d6c637190f7a1f9/diff,workdir=/var/lib/docker/165536.165536/overlay2/c9cf37f6b6421f0509e43e4f2a2234f4fe85e83e6750946f6d6c637190f7a1f9/work,nouserxattr
+├─/opt                                                                                                             /dev/sda3[/@opt]              btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=262,subvol=/@opt
+├─/swap                                                                                                            /dev/sda3[/@swap]             btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=265,subvol=/@swap
+├─/usr/share/ollama/.ollama                                                                                        /dev/sda3[/@usr_share_ollama] btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=263,subvol=/@usr_share_ollama
+├─/boot                                                                                                            /dev/sda2                     ext4        rw,relatime
+│ └─/boot/efi                                                                                                      /dev/sda1                     vfat        rw,relatime,fmask=0022,dmask=0022,codepage=437,iocharset=iso8859-1,shortname=mixed,errors=remount-ro
+├─/snap/core26/848                                                                                                 /dev/loop3                    squashfs    ro,nodev,relatime,errors=continue,threads=single
+├─/snap/bare/5                                                                                                     /dev/loop4                    squashfs    ro,nodev,relatime,errors=continue,threads=single
+├─/snap/gtk-common-themes/1535                                                                                     /dev/loop5                    squashfs    ro,nodev,relatime,errors=continue,threads=single
+├─/snap/firefox/9387                                                                                               /dev/loop6                    squashfs    ro,nodev,relatime,errors=continue,threads=single
+├─/snap/mesa-2604/123                                                                                              /dev/loop7                    squashfs    ro,nodev,relatime,errors=continue,threads=single
+└─/snap/gnome-core26/40                                                                                            /dev/loop8                    squashfs    ro,nodev,relatime,errors=continue,threads=single
 ```
 
 ## USB, DMI, OS release

@@ -78,10 +78,11 @@ swapping pressure.
   therefore reports `get_name, Failed to load a library` while still listing both
   GPUs (`gfx1031` Navi 22 and `gfx1010` Navi 10).
 - **GPU / AMD-Vi notes (revisit later):**
-  - These are two old Radeon cards (~18–20 GB VRAM total). ROCm/HIP support for
-    `gfx1010` is questionable, so Vulkan is intentionally left enabled in the
-    Ollama container and is likely the backend actually used. Verify with
-    `docker logs ollama` (look for Vulkan vs ROCm/HIP discovery lines).
+  - Confirmed backend from `docker logs ollama`: **Vulkan (RADV)** on both
+    cards — `AMD Radeon RX 6700 XT (RADV NAVI22)` 12.0 GiB and
+    `AMD Radeon RX 5700 XT (RADV NAVI10)` 8.0 GiB (20 GiB total). ROCm/HIP was
+    not selected, so Vulkan is intentionally left enabled in the compose file;
+    if ROCm/HIP support for `gfx1010` improves, it can be revisited.
   - `dmesg` shows `AMD-Vi: Event logged [INVALID_DEVICE_REQUEST device=0000:00:00.0]`
     at boot on this X399/Threadripper board. Source is the host bridge/root
     complex (`0000:00:00.0`), not either GPU; it is a known AMD-Vi early-boot

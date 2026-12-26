@@ -11,11 +11,11 @@ Client:
     Path:     /usr/libexec/docker/cli-plugins/docker-trust
 
 Server:
- Containers: 0
-  Running: 0
+ Containers: 1
+  Running: 1
   Paused: 0
   Stopped: 0
- Images: 0
+ Images: 1
  Server Version: 29.7.2
  Storage Driver: overlay2
   Backing Filesystem: btrfs
