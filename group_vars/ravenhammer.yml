@@ -169,14 +169,16 @@ ollama_cli_url: >-
   {{ 'https://ollama.com/download/ollama-linux-amd64.tar.zst'
      if ollama_cli_version == 'latest'
      else 'https://github.com/ollama/ollama/releases/download/v' ~ ollama_cli_version ~ '/ollama-linux-amd64.tar.zst' }}
-# Tuned for 2x old AMD GPUs (~18-20 GB VRAM total):
-# - keep only 1 model loaded, short idle timeout, small context, q8_0 KV cache,
-#   flash attention, 1 parallel request.
+# Tuned for 2x old AMD GPUs (~18-20 GB VRAM total) + 128 GB host RAM.
+# - 1 parallel request, 256K context, q8_0 KV cache, flash attention.
+# - SCHED_SPREAD splits model/cache across both GPUs.
 # - Vulkan stays enabled (default) in case the ROCm/HIP build does not support
 #   the older gfx1010 / gfx1031 GPUs.
 ollama_env:
   OLLAMA_HOST: "0.0.0.0:11434"
-  OLLAMA_MAX_LOADED_MODELS: "1"
   OLLAMA_NUM_PARALLEL: "1"
+  OLLAMA_KEEP_ALIVE: "-1"
+  OLLAMA_CONTEXT_LENGTH: "262144"
   OLLAMA_FLASH_ATTENTION: "1"
   OLLAMA_KV_CACHE_TYPE: "q8_0"
+  OLLAMA_SCHED_SPREAD: "1"

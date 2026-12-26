@@ -15,7 +15,7 @@ services:
     # if ROCm works, Ollama will select it automatically.
     devices:
       - "amd.com/gpu=all"
-    # Tuned for ~18-20 GB total VRAM across two older AMD GPUs.
+    # Tuned for ~18-20 GB total VRAM across two older AMD GPUs + 128 GB host RAM.
     environment:
 {% for key, value in ollama_env.items() %}
       {{ key }}: "{{ value }}"
