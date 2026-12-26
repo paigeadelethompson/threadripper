@@ -78,10 +78,17 @@
         enabled: true
         state: started
 
+    - name: "Check current default boot target"
+      ansible.builtin.command:
+        argv: ["systemctl", "get-default"]
+      register: default_target
+      changed_when: false
+
     - name: "Set default boot target to graphical"
-      ansible.builtin.systemd:
-        name: graphical.target
-        state: set_default
+      ansible.builtin.command:
+        argv: ["systemctl", "set-default", "graphical.target"]
+      when: default_target.stdout | trim != "graphical.target"
+      changed_when: true
 
     - name: "Desktop summary"
       ansible.builtin.debug:
