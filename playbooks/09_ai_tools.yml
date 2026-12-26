@@ -1,0 +1,67 @@
+---
+# 09 - AI coding CLIs/harnesses on the host.
+# npm globals install into /usr/local (system-wide). Hermes uses its official
+# installer (per-user layout) and is exposed system-wide via /usr/local/bin.
+- name: "AI CLI tools"
+  hosts: ravenhammer
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: "Install AI CLI npm packages (system-wide)"
+      ansible.builtin.command:
+        argv: "{{ ['npm', 'install', '-g', '--omit=dev'] + (item.npm_args | default([])) + [item.name ~ '@' ~ item.version] }}"
+      loop: "{{ ai_npm_cli_packages }}"
+      register: ai_npm_install
+      changed_when: >-
+        ('added' in (ai_npm_install.stdout | default(''))) or
+        ('changed' in (ai_npm_install.stdout | default(''))) or
+        ('removed' in (ai_npm_install.stdout | default('')))
+      failed_when: ai_npm_install.rc != 0
+
+    - name: "Verify AI npm CLI binaries"
+      ansible.builtin.command:
+        argv: ["bash", "-lc", "command -v {{ item.binary }} && {{ item.binary }} --version | head -1"]
+      loop: "{{ ai_npm_cli_packages }}"
+      register: ai_npm_versions
+      changed_when: false
+      failed_when: false
+
+    # --- Hermes Agent (Nous) ---
+    - name: "Check for Hermes CLI"
+      ansible.builtin.stat:
+        path: /home/sq/.local/bin/hermes
+      register: hermes_bin
+
+    - name: "Install Hermes Agent for sq (official installer, non-interactive)"
+      ansible.builtin.shell: |
+        set -euo pipefail
+        curl -fsSL https://hermesagent.com/install.sh | bash -s -- --non-interactive --no-gateway-service
+      args:
+        executable: /bin/bash
+      become: true
+      become_user: sq
+      environment:
+        HOME: /home/sq
+      when: not hermes_bin.stat.exists
+      register: hermes_install
+
+    - name: "Expose Hermes CLI system-wide"
+      ansible.builtin.file:
+        src: /home/sq/.local/bin/hermes
+        dest: /usr/local/bin/hermes
+        state: link
+      when: hermes_bin.stat.exists or (hermes_install is defined and hermes_install.changed)
+
+    - name: "Verify Hermes CLI"
+      ansible.builtin.command:
+        argv: ["bash", "-lc", "command -v hermes && hermes --version | head -1"]
+      register: hermes_version
+      changed_when: false
+      failed_when: false
+
+    - name: "AI tools summary"
+      ansible.builtin.debug:
+        msg:
+          - "npm CLIs: {{ ai_npm_versions.results | map(attribute='stdout_lines') | list }}"
+          - "hermes: {{ hermes_version.stdout_lines | default([]) }}"

@@ -109,7 +109,7 @@ docker compose -f /opt/ravenhammer/ollama/docker-compose.yml ps
 docker compose -f /opt/ravenhammer/ollama/docker-compose.yml logs -f
 ```
 
-- Image: `ollama/ollama:0.40.9-rc1`, `restart: unless-stopped`
+- Image: `ollama/ollama:latest`, `restart: unless-stopped`
 - Listens on `127.0.0.1:11434` on the host only (`-p 127.0.0.1:11434:11434`;
   `--net=host` is incompatible with userns-remap).
 - Model data: `/usr/share/ollama/.ollama:/root/.ollama`, owned by host UID
@@ -117,6 +117,12 @@ docker compose -f /opt/ravenhammer/ollama/docker-compose.yml logs -f
 - VRAM-conserving environment: 1 loaded model, 1 parallel request, 8192 context,
   `q8_0` KV cache, flash attention, 5-minute keep-alive. Tune in
   `group_vars/ravenhammer.yml` and re-run `playbooks/05_ollama.yml`.
+- Host CLI: `/usr/local/bin/ollama` (`ollama_cli_version: latest`)
+  is installed client-only and talks to the Docker daemon on
+  `127.0.0.1:11434`, so `ollama list`, `ollama ps`, `ollama run`, etc. work
+  directly on the host. The host `ollama.service` is stopped/disabled/masked.
+  `playbooks/05_ollama.yml` never pulls or recreates a running container; update
+  the container explicitly with `docker compose -f ... pull && ... up -d`.
 
 ## Thermals and fan control
 

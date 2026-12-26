@@ -19,5 +19,8 @@
 - name: "06 - Hostname, MOTD, networking, lldpd, sudoers, SSH, mDNS"
   ansible.builtin.import_playbook: playbooks/06_general_config.yml
 
+- name: "09 - AI CLI tools and harnesses"
+  ansible.builtin.import_playbook: playbooks/09_ai_tools.yml
+
 - name: "07 - Hardware manifest, AGENTS.md, README.md"
   ansible.builtin.import_playbook: playbooks/07_docs.yml

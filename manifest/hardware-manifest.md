@@ -1,6 +1,6 @@
 # Hardware Manifest — threadripper
 
-Collected by Ansible (`playbooks/06_docs.yml`) on 2026-12-26T08:18:18Z.
+Collected by Ansible (`playbooks/06_docs.yml`) on 2026-12-26T10:30:39Z.
 
 ## System
 
@@ -32,7 +32,7 @@ Socket(s):                               1
 Stepping:                                2
 Microcode version:                       0x800820d
 Frequency boost:                         enabled
-CPU(s) scaling MHz:                      56%
+CPU(s) scaling MHz:                      53%
 CPU max MHz:                             4200.0000
 CPU min MHz:                             2200.0000
 BogoMIPS:                                5988.01
@@ -72,8 +72,8 @@ Vulnerability Vmscape:                   Mitigation; IBPB before exit to userspa
 
 ```text
                total        used        free      shared  buff/cache   available
-Mem:           121Gi       4.5Gi       967Mi        43Mi       117Gi       117Gi
-Swap:          129Gi       700Ki       129Gi
+Mem:           121Gi       4.7Gi       8.6Gi        42Mi       109Gi       116Gi
+Swap:          129Gi       684Ki       129Gi
 ```
 
 ## GPUs / PCI
@@ -158,7 +158,7 @@ TARGET                                                                          
 │ ├─/run/snapd/ns                                                                                                  tmpfs[/snapd/ns]              tmpfs       rw,nosuid,nodev,size=25483624k,nr_inodes=819200,mode=755,inode64
 │ │ ├─/run/snapd/ns/mesa-2604.mnt                                                                                  nsfs[mnt:[4026534523]]        nsfs        rw
 │ │ └─/run/snapd/ns/firefox.mnt                                                                                    nsfs[mnt:[4026534524]]        nsfs        rw
-│ └─/run/docker/netns/5c8ff5c33d7e                                                                                 nsfs[net:[4026534532]]        nsfs        rw
+│ └─/run/docker/netns/829daaf4251e                                                                                 nsfs[net:[4026534532]]        nsfs        rw
 ├─/snap/hwctl/131                                                                                                  /dev/loop0                    squashfs    ro,nodev,relatime,errors=continue,threads=single
 ├─/dev                                                                                                             devtmpfs                      devtmpfs    rw,nosuid,size=4096k,nr_inodes=15911455,mode=755,inode64
 │ ├─/dev/mqueue                                                                                                    mqueue                        mqueue      rw,nosuid,nodev,noexec,relatime
@@ -186,7 +186,7 @@ TARGET                                                                          
 ├─/snap/snapd/28254                                                                                                /dev/loop2                    squashfs    ro,nodev,relatime,errors=continue,threads=single
 ├─/var/log                                                                                                         /dev/sda3[/@var_log]          btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=261,subvol=/@var_log
 ├─/var/lib/docker                                                                                                  /dev/sda3[/@var_lib_docker]   btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=260,subvol=/@var_lib_docker
-│ └─/var/lib/docker/165536.165536/overlay2/c9cf37f6b6421f0509e43e4f2a2234f4fe85e83e6750946f6d6c637190f7a1f9/merged overlay                       overlay     rw,relatime,lowerdir=/var/lib/docker/165536.165536/overlay2/l/VPATUHAYJYDMPSKDUGW65UMQQP:/var/lib/docker/165536.165536/overlay2/l/5ERBNQEOU46CJM7D6FJTS3G2KX:/var/lib/docker/165536.165536/overlay2/l/WQ6BJIL5FZ2OUZ6GRZQ67MOZ75:/var/lib/docker/165536.165536/overlay2/l/ZROTN6GYZZQ6Z767VDVZP3A2JU:/var/lib/docker/165536.165536/overlay2/l/ZWAI25FYO4DFZ3D5XCZNXMRHKG,upperdir=/var/lib/docker/165536.165536/overlay2/c9cf37f6b6421f0509e43e4f2a2234f4fe85e83e6750946f6d6c637190f7a1f9/diff,workdir=/var/lib/docker/165536.165536/overlay2/c9cf37f6b6421f0509e43e4f2a2234f4fe85e83e6750946f6d6c637190f7a1f9/work,nouserxattr
+│ └─/var/lib/docker/165536.165536/overlay2/94e29769744b2ac888dd48174b698086e4b470e13792ba5f8903c9aad16e06bc/merged overlay                       overlay     rw,relatime,lowerdir=/var/lib/docker/165536.165536/overlay2/l/S3FVLXDY27JHOOGUQTNTBCQQ2C:/var/lib/docker/165536.165536/overlay2/l/OFXAHVA7VXYOSOPASAXNUHVIGT:/var/lib/docker/165536.165536/overlay2/l/AIE7MLLRJQWVGOXPVPNBMNB7WQ:/var/lib/docker/165536.165536/overlay2/l/5RZ76B47RSJECNUP32FA7I3SS6:/var/lib/docker/165536.165536/overlay2/l/6LG7LE3SZX5JKAFULIAFT3M6TQ,upperdir=/var/lib/docker/165536.165536/overlay2/94e29769744b2ac888dd48174b698086e4b470e13792ba5f8903c9aad16e06bc/diff,workdir=/var/lib/docker/165536.165536/overlay2/94e29769744b2ac888dd48174b698086e4b470e13792ba5f8903c9aad16e06bc/work,nouserxattr
 ├─/opt                                                                                                             /dev/sda3[/@opt]              btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=262,subvol=/@opt
 ├─/swap                                                                                                            /dev/sda3[/@swap]             btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=265,subvol=/@swap
 ├─/usr/share/ollama/.ollama                                                                                        /dev/sda3[/@usr_share_ollama] btrfs       rw,relatime,ssd,discard=async,space_cache=v2,subvolid=263,subvol=/@usr_share_ollama

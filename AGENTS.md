@@ -17,10 +17,13 @@ All system changes must be made through these playbooks, not ad-hoc commands.
   Compose v2, `--userns-remap=default` configured **before** first daemon run.
 - `playbooks/04_amd_container_toolkit.yml` — AMD APT repo, `amd-container-toolkit`,
   CDI spec, udev permissions for remapped UIDs.
-- `playbooks/05_ollama.yml` — `/opt/ravenhammer/ollama/docker-compose.yml` + deploy.
+- `playbooks/05_ollama.yml` — `/opt/ravenhammer/ollama/docker-compose.yml` + host CLI install; never pulls/recreates a running container.
 - `playbooks/06_general_config.yml` — FQDN, MOTD, netplan/systemd-networkd,
   lldpd, sudoers (`sq`, `freqy`), pubkey-only SSH, avahi mDNS, fwupd
   (`fwupdmgr` + `fwupd-refresh.timer` for metadata updates only; no auto-apply).
+- `playbooks/09_ai_tools.yml` — system-wide AI CLIs/harnesses (npm globals:
+  Claude Code, Codex, Copilot, OpenCode, OpenClaw, Qwen Code, deepseek-cli)
+  and Hermes Agent (official installer, exposed via `/usr/local/bin/hermes`).
 - `playbooks/07_docs.yml` — collects `manifest/*` and generates `README.md`
   locally (plus copies `README.md` to `/opt/ravenhammer/` on the target).
   `AGENTS.md` is a plain static file in this repo root; no playbook installs it.

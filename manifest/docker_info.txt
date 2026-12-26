@@ -15,7 +15,7 @@ Server:
   Running: 1
   Paused: 0
   Stopped: 0
- Images: 1
+ Images: 2
  Server Version: 29.7.2
  Storage Driver: overlay2
   Backing Filesystem: btrfs

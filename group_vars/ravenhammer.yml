@@ -104,6 +104,16 @@ browser_packages:
 terminal_packages:
   - kitty
 
+# --- AI CLI tools / harnesses (npm globals, system-wide) ---
+ai_npm_cli_packages:
+  - { name: "@anthropic-ai/claude-code", version: "latest", binary: "claude" }
+  - { name: "@openai/codex",             version: "latest", binary: "codex" }
+  - { name: "@github/copilot",            version: "latest", binary: "copilot" }
+  - { name: "@opencode/cli",              version: "latest", binary: "opencode" }
+  - { name: "openclaw",                   version: "latest", binary: "openclaw", npm_args: ["--allow-scripts=openclaw"] }
+  - { name: "@qwen-code/qwen-code",       version: "latest", binary: "qwen" }
+  - { name: "deepseek-cli",               version: "latest", binary: "deepseek" }
+
 # --- General CLI tools ---
 general_tools_packages:
   - curl
@@ -150,7 +160,15 @@ managed_user_groups:
 # --- Ollama ---
 ollama_install_dir: "/opt/ravenhammer/ollama"
 ollama_models_host_dir: "/usr/share/ollama/.ollama"
-ollama_image: "ollama/ollama:0.40.9-rc1"
+ollama_image: "ollama/ollama:latest"
+# Host CLI (client only; daemon stays in Docker on 127.0.0.1:11434).
+# "latest" uses Ollama's rolling download URL; pin to a version number to
+# fetch the matching GitHub release tarball instead.
+ollama_cli_version: "latest"
+ollama_cli_url: >-
+  {{ 'https://ollama.com/download/ollama-linux-amd64.tar.zst'
+     if ollama_cli_version == 'latest'
+     else 'https://github.com/ollama/ollama/releases/download/v' ~ ollama_cli_version ~ '/ollama-linux-amd64.tar.zst' }}
 # Tuned for 2x old AMD GPUs (~18-20 GB VRAM total):
 # - keep only 1 model loaded, short idle timeout, small context, q8_0 KV cache,
 #   flash attention, 1 parallel request.
@@ -158,10 +176,7 @@ ollama_image: "ollama/ollama:0.40.9-rc1"
 #   the older gfx1010 / gfx1031 GPUs.
 ollama_env:
   OLLAMA_HOST: "0.0.0.0:11434"
-  OLLAMA_KEEP_ALIVE: "5m"
   OLLAMA_MAX_LOADED_MODELS: "1"
   OLLAMA_NUM_PARALLEL: "1"
-  OLLAMA_CONTEXT_LENGTH: "8192"
   OLLAMA_FLASH_ATTENTION: "1"
   OLLAMA_KV_CACHE_TYPE: "q8_0"
-  OLLAMA_NO_CLOUD: "1"

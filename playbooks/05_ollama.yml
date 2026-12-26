@@ -36,11 +36,12 @@
         mode: "0775"
         recurse: true
 
-    - name: "Disable host Ollama service if installed"
+    - name: "Keep host Ollama service disabled and masked"
       ansible.builtin.systemd:
         name: ollama
         enabled: false
         state: stopped
+        masked: true
       failed_when: false
 
     - name: "Install docker-compose.yml"
@@ -50,9 +51,28 @@
         owner: root
         group: root
         mode: "0644"
-      register: compose_file
 
-    - name: "Start or update Ollama stack"
+    - name: "Validate compose file"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - "-f"
+          - "{{ ollama_install_dir }}/docker-compose.yml"
+          - "config"
+          - "--quiet"
+      changed_when: false
+
+    # Never pull/recreate a running container here — that would interrupt
+    # active inference. Only create if missing or start if stopped.
+    - name: "Inspect Ollama container"
+      ansible.builtin.command:
+        argv: ["docker", "inspect", "ollama", "--format", "{% raw %}{{.State.Running}}|{{.Config.Image}}{% endraw %}"]
+      register: ollama_inspect
+      changed_when: false
+      failed_when: false
+
+    - name: "Create Ollama container if missing"
       ansible.builtin.command:
         argv:
           - docker
@@ -61,12 +81,63 @@
           - "{{ ollama_install_dir }}/docker-compose.yml"
           - "up"
           - "-d"
+          - "--no-recreate"
       register: compose_up
-      changed_when: >-
-        ('Creating' in compose_up.stdout) or ('Recreating' in compose_up.stdout)
-        or ('Starting' in compose_up.stdout) or ('Pulling' in compose_up.stdout)
-        or ('Created' in compose_up.stdout) or compose_file.changed
-      failed_when: compose_up.rc != 0
+      changed_when: true
+      when: ollama_inspect.rc != 0
+
+    - name: "Start Ollama container if stopped"
+      ansible.builtin.command:
+        argv: ["docker", "start", "ollama"]
+      changed_when: true
+      when: (ollama_inspect.rc == 0) and ('true|' not in ollama_inspect.stdout)
+
+    # --- Host CLI client only (talks to the Docker daemon on 127.0.0.1:11434) ---
+    - name: "Check for host Ollama CLI"
+      ansible.builtin.stat:
+        path: /usr/local/bin/ollama
+      register: ollama_cli_bin
+
+    - name: "Install zstd for Ollama CLI archive extraction"
+      ansible.builtin.apt:
+        name: zstd
+        state: present
+      when: not ollama_cli_bin.stat.exists
+
+    - name: "Ensure download directory exists"
+      ansible.builtin.file:
+        path: /tmp/opencode
+        state: directory
+        mode: "0700"
+      when: not ollama_cli_bin.stat.exists
+
+    - name: "Download Ollama CLI archive"
+      ansible.builtin.get_url:
+        url: "{{ ollama_cli_url }}"
+        dest: /tmp/opencode/ollama-linux-amd64.tar.zst
+        mode: "0600"
+      when: not ollama_cli_bin.stat.exists
+
+    - name: "Install Ollama CLI into /usr/local"
+      ansible.builtin.unarchive:
+        src: /tmp/opencode/ollama-linux-amd64.tar.zst
+        dest: /usr/local
+        remote_src: true
+        creates: /usr/local/bin/ollama
+      when: not ollama_cli_bin.stat.exists
+      register: ollama_cli_install
+
+    - name: "Remove downloaded Ollama CLI archive"
+      ansible.builtin.file:
+        path: /tmp/opencode/ollama-linux-amd64.tar.zst
+        state: absent
+      when: not ollama_cli_bin.stat.exists
+
+    - name: "Verify host Ollama CLI version"
+      ansible.builtin.command:
+        argv: ["/usr/local/bin/ollama", "--version"]
+      register: ollama_cli_version_cmd
+      changed_when: false
 
     - name: "Verify Ollama restart policy"
       ansible.builtin.command:
@@ -93,5 +164,6 @@
       ansible.builtin.debug:
         msg:
           - "compose: {{ ollama_install_dir }}/docker-compose.yml"
-          - "image: {{ ollama_image }}; restart: {{ restart_policy.stdout | trim }}; host UID: {{ dockremap_start }}"
+          - "image: {{ ollama_image }}; running: {{ ollama_inspect.stdout | trim if ollama_inspect.rc == 0 else 'absent' }}; restart: {{ restart_policy.stdout | trim }}; host UID: {{ dockremap_start }}"
+          - "host CLI: {{ ollama_cli_version_cmd.stdout | trim }}"
           - "logs: {{ ollama_logs.stdout_lines[-12:] | default([]) }}"
