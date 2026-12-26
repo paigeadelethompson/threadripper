@@ -19,3 +19,9 @@ Observation: one of the spinning rust drives (Seagate 2TB sdb/sdc) is making aud
 - APM = 128 on both (aggressive head parking). Load_Cycle_Count ~81.6k (sdb ZFL44QSV) / ~83.2k (sdc ZFL41R5H). Head_Flying_Hours only ~17h each => heads parked most of life.
 - Likely cause: DM-SMR background media-cache/zone maintenance chirps (common on DM008), possibly combined with APM park/unpark clicks. Not a SMART-visible failure.
 - To identify which: `sudo hdparm -Y /dev/sdb` (or sdc) and listen; or watch `Load_Cycle_Count`. If APM-related, `sudo smartctl -s apm,254 /dev/sdX` may reduce it (not a full fix for SMR maintenance noise). Watch for worsening metallic clicking/grinding or SMART pending/reallocated/uncorrectable.
+
+## 2026-12-26 — fwupd / TPM
+
+- `fwupdmgr get-updates`: no updatable devices (SSDs/HDDs/NVMe, Bolt receiver, 2x UEFI Device Firmware all checked, no updates available).
+- No TPM present (`/dev/tpm*` absent, `fwupdmgr security`: TPM v2.0 not found). Not the cause of "no updates" — fwupd/LVFS can offer non-TPM updates; this just means no newer LVFS payload for these device/firmware versions.
+- `fwupdmgr security`: HSI 0 (SMM unlocked, CPU unknown, TPM missing, Secure Boot disabled, suspend-to-ram enabled, Linux swap invalid).
