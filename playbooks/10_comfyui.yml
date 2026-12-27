@@ -1,0 +1,120 @@
+---
+# 10 - ComfyUI compose stack under /opt/ravenhammer/comfyui.
+# Docker daemon runs with --userns-remap=default, so only 127.0.0.1 is published.
+- name: "ComfyUI compose stack"
+  hosts: ravenhammer
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: "Read dockremap subordinate UID from /etc/subuid"
+      ansible.builtin.command:
+        argv: ["awk", "-F:", "$1==\"dockremap\"{print $2; exit}", "/etc/subuid"]
+      register: dockremap_uid_cmd
+      changed_when: false
+      failed_when: dockremap_uid_cmd.stdout | trim == ""
+
+    - name: "Set dockremap_start fact"
+      ansible.builtin.set_fact:
+        dockremap_start: "{{ dockremap_uid_cmd.stdout | trim }}"
+
+    - name: "Create ComfyUI install directory"
+      ansible.builtin.file:
+        path: "{{ comfyui_install_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: "Create ComfyUI data directory owned by remapped container root"
+      ansible.builtin.file:
+        path: "{{ comfyui_data_dir }}"
+        state: directory
+        owner: "{{ dockremap_start }}"
+        group: "{{ dockremap_start }}"
+        mode: "0775"
+        recurse: true
+
+    - name: "Install ComfyUI docker-compose.yml"
+      ansible.builtin.template:
+        src: docker-compose-comfyui.yml.j2
+        dest: "{{ comfyui_install_dir }}/docker-compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: "Validate ComfyUI compose file"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - "-f"
+          - "{{ comfyui_install_dir }}/docker-compose.yml"
+          - config
+          - --quiet
+      changed_when: false
+
+    # Never pull/recreate a running container here — that would interrupt
+    # active work. Only create if missing or start if stopped.
+    - name: "Inspect ComfyUI container"
+      ansible.builtin.command:
+        argv: ["docker", "inspect", "comfyui", "--format", "{% raw %}{{.State.Running}}|{{.Config.Image}}{% endraw %}"]
+      register: comfyui_inspect
+      changed_when: false
+      failed_when: false
+
+    - name: "Create ComfyUI container if missing"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - "-f"
+          - "{{ comfyui_install_dir }}/docker-compose.yml"
+          - up
+          - "-d"
+          - "--no-recreate"
+      register: comfyui_compose_up
+      changed_when: true
+      when: comfyui_inspect.rc != 0
+
+    - name: "Start ComfyUI container if stopped"
+      ansible.builtin.command:
+        argv: ["docker", "start", "comfyui"]
+      changed_when: true
+      when: (comfyui_inspect.rc == 0) and ('true|' not in comfyui_inspect.stdout)
+
+    - name: "Verify ComfyUI restart policy"
+      ansible.builtin.command:
+        argv: ["docker", "inspect", "comfyui", "--format", "{% raw %}{{.HostConfig.RestartPolicy.Name}}{% endraw %}"]
+      register: comfyui_restart_policy
+      changed_when: false
+      failed_when: comfyui_restart_policy.stdout | trim != "unless-stopped"
+
+    - name: "Wait for ComfyUI to listen on loopback"
+      ansible.builtin.wait_for:
+        host: "127.0.0.1"
+        port: "{{ comfyui_port | int }}"
+        timeout: 120
+        state: started
+
+    - name: "Verify ComfyUI is not exposed on non-loopback interfaces"
+      ansible.builtin.command:
+        argv: ["bash", "-lc", "! ss -ltnH | awk '{print $4}' | grep -qE '^(0\\.0\\.0\\.0|\\[::\\]):{{ comfyui_port }}$'"]
+      register: comfyui_listen_check
+      changed_when: false
+      failed_when: comfyui_listen_check.rc != 0
+
+    - name: "Inspect ComfyUI startup logs"
+      ansible.builtin.command:
+        argv: ["docker", "logs", "--tail", "40", "comfyui"]
+      register: comfyui_logs
+      changed_when: false
+      failed_when: false
+
+    - name: "ComfyUI summary"
+      ansible.builtin.debug:
+        msg:
+          - "compose: {{ comfyui_install_dir }}/docker-compose.yml"
+          - "image: {{ comfyui_image }}; running: {{ comfyui_inspect.stdout | trim if comfyui_inspect.rc == 0 else 'created' }}; restart: {{ comfyui_restart_policy.stdout | trim }}; host UID: {{ dockremap_start }}"
+          - "url: http://127.0.0.1:{{ comfyui_port }}"
+          - "logs: {{ comfyui_logs.stdout_lines[-12:] | default([]) }}"

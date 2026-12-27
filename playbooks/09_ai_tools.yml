@@ -18,6 +18,7 @@
         ('changed' in (ai_npm_install.stdout | default(''))) or
         ('removed' in (ai_npm_install.stdout | default('')))
       failed_when: ai_npm_install.rc != 0
+      tags: [ai_tools, npm]
 
     - name: "Verify AI npm CLI binaries"
       ansible.builtin.command:
@@ -60,8 +61,56 @@
       changed_when: false
       failed_when: false
 
+    # --- Hugging Face CLI ---
+    - name: "Ensure Hugging Face CLI venv parent directory exists"
+      ansible.builtin.file:
+        path: "{{ huggingface_cli_venv_dir | dirname }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      tags: [huggingface]
+
+    - name: "Install Hugging Face CLI in dedicated venv"
+      ansible.builtin.pip:
+        name: "huggingface_hub[cli]"
+        version: "{{ (huggingface_cli_version != 'latest') | ternary(huggingface_cli_version, omit) }}"
+        state: "{{ (huggingface_cli_version == 'latest') | ternary('latest', 'present') }}"
+        virtualenv: "{{ huggingface_cli_venv_dir }}"
+        virtualenv_command: "python3 -m venv"
+      tags: [huggingface]
+
+    - name: "Check Hugging Face CLI binaries in venv"
+      ansible.builtin.stat:
+        path: "{{ huggingface_cli_venv_dir }}/bin/{{ item }}"
+      loop:
+        - hf
+        - huggingface-cli
+      register: hf_cli_bins
+      tags: [huggingface]
+
+    - name: "Expose Hugging Face CLI binaries system-wide"
+      ansible.builtin.file:
+        src: "{{ item.stat.path }}"
+        dest: "/usr/local/bin/{{ item.item }}"
+        state: link
+      loop: "{{ hf_cli_bins.results | selectattr('stat.exists') | list }}"
+      loop_control:
+        label: "{{ item.item }}"
+      tags: [huggingface]
+
+    - name: "Verify Hugging Face CLI"
+      ansible.builtin.command:
+        argv: ["bash", "-lc", "command -v hf && (hf version 2>/dev/null || huggingface-cli version 2>/dev/null || hf --help 2>/dev/null) | head -1"]
+      register: hf_cli_version
+      changed_when: false
+      failed_when: false
+      tags: [huggingface]
+
     - name: "AI tools summary"
       ansible.builtin.debug:
         msg:
-          - "npm CLIs: {{ ai_npm_versions.results | map(attribute='stdout_lines') | list }}"
-          - "hermes: {{ hermes_version.stdout_lines | default([]) }}"
+          - "npm CLIs: {{ (ai_npm_versions.results | default([])) | map(attribute='stdout_lines') | list }}"
+          - "hermes: {{ (hermes_version | default({})).get('stdout_lines', []) }}"
+          - "huggingface-cli: {{ (hf_cli_version | default({})).get('stdout_lines', []) }}"
+      tags: [huggingface]

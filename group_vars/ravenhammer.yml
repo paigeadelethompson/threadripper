@@ -114,6 +114,24 @@ ai_npm_cli_packages:
   - { name: "@qwen-code/qwen-code",       version: "latest", binary: "qwen" }
   - { name: "deepseek-cli",               version: "latest", binary: "deepseek" }
 
+# --- Hugging Face CLI ---
+huggingface_cli_version: "latest"
+huggingface_cli_venv_dir: "/opt/ravenhammer/huggingface-cli"
+
+# --- ComfyUI ---
+comfyui_install_dir: "/opt/ravenhammer/comfyui"
+comfyui_data_dir: "/opt/ravenhammer/comfyui/data"
+comfyui_image: "yanwk/comfyui-boot:rocm"
+comfyui_port: "8188"
+comfyui_log_max_size: "64k"
+comfyui_log_max_file: "1"
+comfyui_tmpfs_size: "1G"
+comfyui_cli_args: "--listen 0.0.0.0 --port 8188"
+# For older AMD GPUs (gfx1010/gfx1031) ROCm may need HSA_OVERRIDE_GFX_VERSION
+# (e.g. "10.3.0" for gfx1031). Set it in comfyui_env if needed.
+comfyui_env:
+  CLI_ARGS: "{{ comfyui_cli_args }}"
+
 # --- General CLI tools ---
 general_tools_packages:
   - curl

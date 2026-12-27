@@ -22,8 +22,13 @@ All system changes must be made through these playbooks, not ad-hoc commands.
   lldpd, sudoers (`sq`, `freqy`), pubkey-only SSH, avahi mDNS, fwupd
   (`fwupdmgr` + `fwupd-refresh.timer` for metadata updates only; no auto-apply).
 - `playbooks/09_ai_tools.yml` — system-wide AI CLIs/harnesses (npm globals:
-  Claude Code, Codex, Copilot, OpenCode, OpenClaw, Qwen Code, deepseek-cli)
-  and Hermes Agent (official installer, exposed via `/usr/local/bin/hermes`).
+  Claude Code, Codex, Copilot, OpenCode, OpenClaw, Qwen Code, deepseek-cli),
+  Hermes Agent (official installer, exposed via `/usr/local/bin/hermes`),
+  and Hugging Face CLI (`huggingface_hub[cli]` in a dedicated venv, exposed as `hf`).
+- `playbooks/10_comfyui.yml` — ComfyUI compose stack under
+  `/opt/ravenhammer/comfyui` (ROCm image by default), GPU via AMD CDI,
+  loopback-only bind, data owned by remapped container UID; never pulls/recreates
+  a running container.
 - `playbooks/07_docs.yml` — collects `manifest/*` and generates `README.md`
   locally (plus copies `README.md` to `/opt/ravenhammer/` on the target).
   `AGENTS.md` is a plain static file in this repo root; no playbook installs it.

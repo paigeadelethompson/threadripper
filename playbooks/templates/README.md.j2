@@ -23,7 +23,7 @@ ansible-playbook site.yml
 ```
 
 Run order is enforced by `site.yml`: snapper + baseline snapshot first, then AMD
-graphics/ROCm, Docker with userns-remap, AMD container toolkit, Ollama, docs.
+graphics/ROCm, Docker with userns-remap, AMD container toolkit, Ollama, ComfyUI, docs.
 
 ## BTRFS snapshots and `/tmp`
 
@@ -123,6 +123,48 @@ docker compose -f /opt/ravenhammer/ollama/docker-compose.yml logs -f
   directly on the host. The host `ollama.service` is stopped/disabled/masked.
   `playbooks/05_ollama.yml` never pulls or recreates a running container; update
   the container explicitly with `docker compose -f ... pull && ... up -d`.
+
+## ComfyUI
+
+Compose file: `{{ comfyui_install_dir }}/docker-compose.yml`
+
+```sh
+docker compose -f {{ comfyui_install_dir }}/docker-compose.yml ps
+docker compose -f {{ comfyui_install_dir }}/docker-compose.yml logs -f
+```
+
+- Image: `{{ comfyui_image }}`, `restart: unless-stopped`
+- Listens on `127.0.0.1:{{ comfyui_port }}` on the host only
+  (`--net=host` is incompatible with userns-remap).
+- Data: `{{ comfyui_data_dir }}:/root` (ComfyUI models/input/output/custom_nodes),
+  owned by host UID `{{ dockremap_subuid }}`.
+- GPU access uses the same AMD CDI device (`amd.com/gpu=all`) and udev
+  permissions as Ollama. For older AMD GPUs, set `HSA_OVERRIDE_GFX_VERSION`
+  in `comfyui_env` (`group_vars/ravenhammer.yml`) if ROCm does not detect the GPU.
+- `playbooks/10_comfyui.yml` never pulls or recreates a running container; update
+  explicitly with `docker compose -f {{ comfyui_install_dir }}/docker-compose.yml pull && docker compose -f {{ comfyui_install_dir }}/docker-compose.yml up -d`.
+
+## SSH access
+
+Example `~/.ssh/config` entry (adjust `HostName` if DHCP address changes):
+
+```sshconfig
+Host threadripper
+    HostName {{ ansible_host | default('192.168.1.175') }}
+    User sq
+    # ComfyUI (loopback-only on host)
+    LocalForward 8188 127.0.0.1:{{ comfyui_port }}
+    # Ollama (loopback-only on host)
+    LocalForward 11434 127.0.0.1:11434
+```
+
+Then:
+
+```sh
+ssh threadripper
+# ComfyUI: http://127.0.0.1:8188
+# Ollama:  http://127.0.0.1:11434
+```
 
 ## Thermals and fan control
 

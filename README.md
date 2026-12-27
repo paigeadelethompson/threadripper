@@ -124,6 +124,48 @@ docker compose -f /opt/ravenhammer/ollama/docker-compose.yml logs -f
   `playbooks/05_ollama.yml` never pulls or recreates a running container; update
   the container explicitly with `docker compose -f ... pull && ... up -d`.
 
+## ComfyUI
+
+Compose file: `/opt/ravenhammer/comfyui/docker-compose.yml`
+
+```sh
+docker compose -f /opt/ravenhammer/comfyui/docker-compose.yml ps
+docker compose -f /opt/ravenhammer/comfyui/docker-compose.yml logs -f
+```
+
+- Image: `yanwk/comfyui-boot:rocm`, `restart: unless-stopped`
+- Listens on `127.0.0.1:8188` on the host only
+  (`--net=host` is incompatible with userns-remap).
+- Data: `/opt/ravenhammer/comfyui/data:/root` (ComfyUI models/input/output/custom_nodes),
+  owned by host UID `165536`.
+- GPU access uses the same AMD CDI device (`amd.com/gpu=all`) and udev
+  permissions as Ollama. For older AMD GPUs, set `HSA_OVERRIDE_GFX_VERSION`
+  in `comfyui_env` (`group_vars/ravenhammer.yml`) if ROCm does not detect the GPU.
+- `playbooks/10_comfyui.yml` never pulls or recreates a running container; update
+  explicitly with `docker compose -f /opt/ravenhammer/comfyui/docker-compose.yml pull && docker compose -f /opt/ravenhammer/comfyui/docker-compose.yml up -d`.
+
+## SSH access
+
+Example `~/.ssh/config` entry (adjust `HostName` if DHCP address changes):
+
+```sshconfig
+Host threadripper
+    HostName 192.168.1.175
+    User sq
+    # ComfyUI (loopback-only on host)
+    LocalForward 8188 127.0.0.1:8188
+    # Ollama (loopback-only on host)
+    LocalForward 11434 127.0.0.1:11434
+```
+
+Then:
+
+```sh
+ssh threadripper
+# ComfyUI: http://127.0.0.1:8188
+# Ollama:  http://127.0.0.1:11434
+```
+
 ## Thermals and fan control
 
 `lm-sensors` is installed (from `general_tools_packages`). At idle the machine
